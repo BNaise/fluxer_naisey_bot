@@ -1051,6 +1051,14 @@ async def yogurt(ctx):
     await ctx.reply(file=file)
     await status.delete()
 
+@bot.command()
+async def waf(ctx):
+    gurt = "files/images/waf.png"
+    status = await ctx.reply("uploading...")
+    file = fluxer.File(gurt)
+    await ctx.reply(file=file)
+    await status.delete()
+
 # Useful
 @bot.command()
 async def roll(ctx, finish: int = None, start: int = 1):
