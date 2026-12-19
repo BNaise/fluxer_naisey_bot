@@ -80,7 +80,7 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 
 #Info
 @bot.command()
-async def debug_emojis(ctx):
+async def debugemojis(ctx):
 
     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
