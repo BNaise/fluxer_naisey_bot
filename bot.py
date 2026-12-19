@@ -79,18 +79,19 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 # ---------------- Commands ----------------
 
 #Info
-# @bot.command()
-# async def test(ctx):
-#
-#     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
-#                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
-#                 f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
-#                 f"{errrm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
-#                 f"{spamton_dance}{YOUR_TAKING_TOO_LONG}{your_taking_too_long}"
-#                 f"{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
-#                 f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}")
-#
-#     await ctx.reply(messages)
+@bot.command()
+async def debug_emojis(ctx):
+
+    messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
+                f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
+                f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
+                f"{errrm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
+                f"{spamton_dance}{YOUR_TAKING_TOO_LONG}{your_taking_too_long}"
+                f"{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
+                f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}")
+
+    await ctx.reply(messages)
+
 @bot.command()
 async def test(ctx):
   await ctx.reply("Bleh")
@@ -1053,9 +1054,9 @@ async def yogurt(ctx):
 
 @bot.command()
 async def waf(ctx):
-    gurt = "files/images/waf.png"
+    waf = "files/images/waf.png"
     status = await ctx.reply("uploading...")
-    file = fluxer.File(gurt)
+    file = fluxer.File(waf)
     await ctx.reply(file=file)
     await status.delete()
 
