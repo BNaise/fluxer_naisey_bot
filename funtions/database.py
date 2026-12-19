@@ -1,10 +1,11 @@
 import psycopg2
 import os
+import time
 
 DEFAULT_PREFIX = "!"
 
 def get_connection():
-    return psycopg2.connect(os.getenv("DATABASE_URL"))
+    return psycopg2.connect(os.getenv("DATABASE_URL"), connect_timeout=5)
 
 
 def init_db():
@@ -33,21 +34,42 @@ def init_db():
     conn.close()
 
 
+# Prefix cache: avoids a database round-trip on every incoming message
+_prefix_cache = {}
+_db_down_until = 0.0
+DB_RETRY_SECONDS = 30
+
+
 def get_prefix(server_id):
-    conn = get_connection()
-    cursor = conn.cursor()
+    global _db_down_until
 
-    cursor.execute(
-        "SELECT prefix FROM prefixes WHERE server_id = %s",
-        (str(server_id),)
-    )
+    key = str(server_id)
+    if key in _prefix_cache:
+        return _prefix_cache[key]
 
-    result = cursor.fetchone()
+    # Database failed recently: skip it and use the default for a while
+    if time.monotonic() < _db_down_until:
+        return DEFAULT_PREFIX
 
-    cursor.close()
-    conn.close()
+    try:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT prefix FROM prefixes WHERE server_id = %s",
+                (key,)
+            )
+            result = cursor.fetchone()
+            cursor.close()
+        finally:
+            conn.close()
+    except psycopg2.Error:
+        _db_down_until = time.monotonic() + DB_RETRY_SECONDS
+        return DEFAULT_PREFIX
 
-    return result[0] if result else DEFAULT_PREFIX
+    prefix = result[0] if result else DEFAULT_PREFIX
+    _prefix_cache[key] = prefix
+    return prefix
 
 
 def set_prefix(server_id, prefix):
@@ -64,6 +86,8 @@ def set_prefix(server_id, prefix):
     conn.commit()
     cursor.close()
     conn.close()
+
+    _prefix_cache[str(server_id)] = prefix
 
 
 def get_bot_prefix(bot, message):

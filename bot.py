@@ -497,7 +497,7 @@ async def pet(ctx, *, args: str = None):
             image_urls = [t.avatar_url for t in targets]
 
     # Default to the author's own avatar
-    elif not args:
+    elif not args or args.isdigit():
         image_urls = [ctx.author.avatar_url]
 
     if not image_urls:
@@ -768,6 +768,7 @@ async def gamble(ctx):
 
 @bot.command()
 async def flowery(ctx, *, filename: str = None):
+    filename = sanitize_mass_mentions(filename) if filename else filename
     flowery_folder = "files/audio/flowery_voice_clips/"
     files = os.listdir(flowery_folder)
     if not files:
@@ -852,6 +853,7 @@ async def flowery(ctx, *, filename: str = None):
 
 @bot.command()
 async def kawkaw(ctx, *, filename: str = None):
+    filename = sanitize_mass_mentions(filename) if filename else filename
     kawkaw_folder = "files/audio/kawkaw/"
     files = os.listdir(kawkaw_folder)
     if not files:
