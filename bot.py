@@ -14,6 +14,11 @@ from funtions import database, pet_gif, multi_pet_gif, calculator
 
 load_dotenv()
 
+OWNER_IDS = {i.strip() for i in os.getenv("OWNER_IDS", "").split(",") if i.strip()}
+
+def is_owner(ctx):
+    return str(ctx.author.id) in OWNER_IDS
+
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
@@ -81,7 +86,8 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 #Info
 @bot.command()
 async def debugemojis(ctx):
-
+    if not is_owner(ctx):
+      return
     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
                 f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
