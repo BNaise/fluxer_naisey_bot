@@ -91,8 +91,8 @@ async def debugemojis(ctx):
     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
                 f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
-                f"{errrm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
-                f"{spamton_dance}{YOUR_TAKING_TOO_LONG}{your_taking_too_long}"
+                f"{errm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
+                f"{spamton_dance}{your_taking_too_long}{take_your_time}"
                 f"{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
                 f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}")
 
