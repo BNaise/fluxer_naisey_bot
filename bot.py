@@ -24,8 +24,8 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-# debug = False
-debug = True
+debug = False
+# debug = True
 
 #Starts Database
 database.init_db_start()
@@ -38,6 +38,18 @@ else:
 
 @bot.event
 async def on_ready():
+    owner_ids = \
+        [
+            i.strip() for i in os.getenv("OWNER_IDS","").split(",")
+            if i.strip()
+        ]
+    for owner_id in owner_ids:
+        try:
+            owner = await bot.fetch_user(int(owner_id))
+            await owner.send("Bot is now online!")
+        except Exception as e:
+            print(f"Failed to DM owner: {e}")
+
     print(f"Bot is online! Logged in as {bot.user.username}")
 
 # "@everyone" or "@here" detection
