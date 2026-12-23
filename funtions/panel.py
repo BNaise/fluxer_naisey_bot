@@ -8,6 +8,7 @@ import math
 from collections import deque
 from websockets.asyncio.client import connect
 from fluxer.gateway import Gateway
+from funtions.console_commands import receive_console
 
 start_time = time.monotonic()
 
@@ -112,7 +113,7 @@ async def connect_panel(bot):
                             "message": log_queue.popleft()
                         }))
 
-                    await asyncio.sleep(1)
+                    await receive_console(ws, bot, gateway_latency)
 
         except Exception as e:
             print(f"Panel connection failed: {e}")
