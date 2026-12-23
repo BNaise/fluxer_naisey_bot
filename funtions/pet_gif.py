@@ -1,6 +1,15 @@
 from petpetgif_fix import petpet
 from PIL import Image
 import io
+from itertools import chain
+from petpetgif_fix import saveGif
+
+class PaletteChain:
+    @staticmethod
+    def from_iterable(colors):
+        return bytes(chain.from_iterable(colors))
+
+saveGif.chain = PaletteChain
 
 MIN_SPEED_MS = 20
 def make_pet_gif(source, dest, speed_ms=20):

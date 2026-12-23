@@ -2,6 +2,15 @@ from petpetgif_fix import petpet
 from PIL import Image
 import io
 import math
+from itertools import chain
+from petpetgif_fix import saveGif
+
+class PaletteChain:
+    @staticmethod
+    def from_iterable(colors):
+        return bytes(chain.from_iterable(colors))
+
+saveGif.chain = PaletteChain
 
 def make_multi_pet_gif(avatar_byte_list, dest, speed_ms=20):
     individual_frames = []

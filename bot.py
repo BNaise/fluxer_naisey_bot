@@ -18,14 +18,17 @@ from funtions import (
 )
 
 from funtions.permissions import owner_only
+from funtions.panel import connect_panel
+
+panel_task = None
 
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-debug = False
-# debug = True
+# debug = False
+debug = True
 
 #Starts Database
 database.init_db_start()
@@ -38,6 +41,12 @@ else:
 
 @bot.event
 async def on_ready():
+
+    global panel_task
+
+    if panel_task is None or panel_task.done():
+        panel_task = asyncio.create_task(connect_panel())
+
     owner_ids = \
         [
             i.strip() for i in os.getenv("OWNER_IDS","").split(",")
