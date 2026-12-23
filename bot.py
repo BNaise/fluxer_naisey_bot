@@ -10,7 +10,9 @@ import fluxer
 
 from dotenv import load_dotenv
 
-from funtions import database, pet_gif, multi_pet_gif, calculator, own_only
+from funtions import database, pet_gif, multi_pet_gif, calculator
+
+from owner_only import owner_only
 
 load_dotenv()
 
@@ -80,7 +82,7 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 
 #Info
 @bot.command()
-@own_only
+@owner_only
 async def debugemojis(ctx):
     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
