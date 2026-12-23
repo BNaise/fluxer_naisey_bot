@@ -25,10 +25,13 @@ panel_task = None
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+DEBUG = os.getenv("DEBUG")
 
 # Debug the bot
 debug = False
-# debug = True
+
+if DEBUG == "True":
+    debug = True
 
 #Starts Database
 database.init_db_start()
