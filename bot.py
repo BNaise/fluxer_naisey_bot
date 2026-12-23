@@ -24,8 +24,8 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-debug = False
-# debug = True
+# debug = False
+debug = True
 
 #Starts Database
 database.init_db_start()
@@ -99,11 +99,28 @@ async def debugemojis(ctx):
 
     await ctx.reply(messages)
 
-# Info
 @bot.command()
+@owner_only
 async def test(ctx):
   await ctx.reply("Bleh")
 
+@bot.command()
+@owner_only
+async def sudoprefixset(ctx, new_prefix: str = None):
+    if ctx.guild is None:
+        await ctx.reply("This only works in a server, not DMs.")
+        return
+
+    if not new_prefix:
+        current_prefix = database.get_prefix(ctx.guild.id)
+        await ctx.reply(f"Current prefix is: `{current_prefix}`")
+        return
+
+    database.set_prefix(ctx.guild.id, new_prefix)
+
+    await ctx.reply(f"Prefix changed to: `{new_prefix}`")
+
+# Info
 @bot.command()
 async def help(ctx):
     if ctx.guild is None:
