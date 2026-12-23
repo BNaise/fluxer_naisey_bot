@@ -10,14 +10,9 @@ import fluxer
 
 from dotenv import load_dotenv
 
-from funtions import database, pet_gif, multi_pet_gif, calculator
+from funtions import database, pet_gif, multi_pet_gif, calculator, own_only
 
 load_dotenv()
-
-OWNER_IDS = {i.strip() for i in os.getenv("OWNER_IDS", "").split(",") if i.strip()}
-
-def is_owner(ctx):
-    return str(ctx.author.id) in OWNER_IDS
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
@@ -85,16 +80,15 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 
 #Info
 @bot.command()
+@own_only
 async def debugemojis(ctx):
-    if not is_owner(ctx):
-      return
     messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
                 f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
                 f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
                 f"{errm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
                 f"{spamton_dance}{your_taking_too_long}{take_your_time}"
                 f"{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
-                f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}")
+                f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}\nbleh")
 
     await ctx.reply(messages)
 
