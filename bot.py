@@ -27,8 +27,8 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-# debug = False
-debug = True
+debug = False
+# debug = True
 
 #Starts Database
 database.init_db_start()
