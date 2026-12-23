@@ -10,17 +10,22 @@ import fluxer
 
 from dotenv import load_dotenv
 
-from funtions import database, pet_gif, multi_pet_gif, calculator
+from funtions import (
+    database,
+    pet_gif,
+    multi_pet_gif,
+    calculator
+)
 
-from owner_only import owner_only
+from funtions.permissions import owner_only
 
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-debug = False
-# debug = True
+# debug = False
+debug = True
 
 #Starts Database
 database.init_db_start()
