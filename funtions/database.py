@@ -5,7 +5,10 @@ import time
 DEFAULT_PREFIX = "!"
 
 def get_connection():
-    return psycopg2.connect(os.getenv("DATABASE_URL"), connect_timeout=5)
+    return psycopg2.connect(
+        os.getenv("DATABASE_URL"),
+        connect_timeout=30
+    )
 
 
 def init_db():

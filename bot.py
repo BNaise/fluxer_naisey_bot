@@ -48,19 +48,7 @@ async def on_ready():
     global panel_task
 
     if panel_task is None or panel_task.done():
-        panel_task = asyncio.create_task(connect_panel())
-
-    owner_ids = \
-        [
-            i.strip() for i in os.getenv("OWNER_IDS","").split(",")
-            if i.strip()
-        ]
-    for owner_id in owner_ids:
-        try:
-            owner = await bot.fetch_user(int(owner_id))
-            await owner.send("Bot is now online!")
-        except Exception as e:
-            print(f"Failed to DM owner: {e}")
+        panel_task = asyncio.create_task(connect_panel(bot))
 
     print(f"Bot is online! Logged in as {bot.user.username}")
 
