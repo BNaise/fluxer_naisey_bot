@@ -24,8 +24,8 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Debug the bot
-# debug = False
-debug = True
+debug = False
+# debug = True
 
 #Starts Database
 database.init_db_start()
@@ -85,7 +85,7 @@ ralsei_heart = "<:ralsei_heart:1552667848826949634>"
 
 # ---------------- Commands ----------------
 
-#Info
+# Sudo
 @bot.command()
 @owner_only
 async def debugemojis(ctx):
@@ -99,6 +99,7 @@ async def debugemojis(ctx):
 
     await ctx.reply(messages)
 
+# Info
 @bot.command()
 async def test(ctx):
   await ctx.reply("Bleh")
