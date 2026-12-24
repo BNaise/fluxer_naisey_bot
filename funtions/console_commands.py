@@ -24,9 +24,6 @@ async def execute(bot, action, args, latency):
         if len(parts) != 2 or not parts[0].isascii() or not parts[0].isdigit() or len(parts[1]) > 2000:
             raise ValueError('Use send <channel_id> <message> (max 2000 characters)')
         channel_id, text = parts
-        allowed = {i.strip() for i in os.getenv('PANEL_SEND_CHANNELS', '').split(',') if i.strip()}
-        if channel_id not in allowed:
-            raise ValueError('Channel is not enabled in PANEL_SEND_CHANNELS')
         from fluxer import AllowedMentions
         channel = await bot.fetch_channel(channel_id)
         await channel.send(text, allowed_mentions=AllowedMentions.none())
