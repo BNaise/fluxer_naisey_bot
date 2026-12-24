@@ -123,6 +123,11 @@ async def stats(ctx):
 
 @bot.command()
 @owner_only
+async def meow(ctx):
+  await ctx.reply("Mrrroww ^w^")
+
+@bot.command()
+@owner_only
 async def sudoprefixset(ctx, new_prefix: str = None):
     if ctx.guild is None:
         await ctx.reply("This only works in a server, not DMs.")
