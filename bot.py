@@ -118,8 +118,8 @@ async def test(ctx):
 
 @bot_command()
 @owner_only
-async stats(ctx):
-await ctx.reply(f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}')
+async def stats(ctx):
+  await ctx.reply(f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}')
 
 @bot.command()
 @owner_only
