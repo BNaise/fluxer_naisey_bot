@@ -25,7 +25,7 @@ async def execute(bot, action, args, latency):
             raise ValueError('Use send <channel_id> <message> (max 2000 characters)')
         channel_id, text = parts
         channel = await bot.fetch_channel(channel_id)
-        await channel.send(text, allowed_mentions={"parse": []})
+        await channel.send(text)
         return f'Message sent to channel {channel_id}.'
     raise ValueError('Unknown command')
 
