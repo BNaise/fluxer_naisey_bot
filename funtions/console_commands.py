@@ -24,9 +24,8 @@ async def execute(bot, action, args, latency):
         if len(parts) != 2 or not parts[0].isascii() or not parts[0].isdigit() or len(parts[1]) > 2000:
             raise ValueError('Use send <channel_id> <message> (max 2000 characters)')
         channel_id, text = parts
-        from fluxer import AllowedMentions
         channel = await bot.fetch_channel(channel_id)
-        await channel.send(text, allowed_mentions=AllowedMentions.none())
+        await channel.send(text, allowed_mentions={"parse": []})
         return f'Message sent to channel {channel_id}.'
     raise ValueError('Unknown command')
 
