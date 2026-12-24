@@ -30,6 +30,7 @@ update = None
 requirements = next((p for p in (ROOT / "requirements.txt", ROOT.parent / "requirements.txt") if p.is_file()), None)
 allow_install = os.getenv("PANEL_ALLOW_DEPENDENCY_INSTALL") == "1"
 
+
 async def git(*args, timeout=3):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     try:
@@ -184,6 +185,39 @@ async def stop():
         await child.wait()
 
 
+async def update_and_start(shutdown):
+    # Check Git, remote tracking, and permission before stopping anything.
+    await check_updates()
+    if repo.get("dirty"):
+        raise RuntimeError("Tracked files have local changes; resolve them on the host first")
+    if update["ahead"]:
+        raise RuntimeError("Local branch is ahead or diverged; ask the host to resolve it")
+    if not update["behind"]:
+        if not shutdown.is_set():
+            await start()
+        return
+    if not allow_install:
+        raise RuntimeError("Host has not enabled dependency installation; bot unchanged")
+    if requirements is None or not requirements.is_file():
+        raise RuntimeError("No requirements.txt found; bot unchanged")
+    if shutdown.is_set():
+        return
+    await stop()
+    if shutdown.is_set():
+        return
+    try:
+        await pull()
+        if shutdown.is_set():
+            return
+        await install_dependencies()
+    except Exception as exc:
+        # Do not start a potentially incomplete update.
+        raise RuntimeError(f"Update failed; bot left stopped: {exc}" if isinstance(exc, RuntimeError)
+                           else f"Update failed; bot left stopped ({type(exc).__name__})") from None
+    if not shutdown.is_set():
+        await start()
+
+
 async def serve(ws, shutdown):
     reply = error = None
     while not shutdown.is_set():
@@ -202,7 +236,7 @@ async def serve(ws, shutdown):
             continue
         action = message.get("action")
         ident = message.get("id")
-        if action not in ("start", "stop", "restart", "pull", "git-status", "check-updates", "install-deps") or not isinstance(ident, str) or shutdown.is_set():
+        if action not in ("start", "stop", "restart", "pull", "git-status", "check-updates", "install-deps", "update-start") or not isinstance(ident, str) or shutdown.is_set():
             continue
         try:
             if action in ("stop", "restart"):
@@ -219,6 +253,8 @@ async def serve(ws, shutdown):
                 await check_updates()
             if action == "install-deps":
                 await install_dependencies()
+            if action == "update-start":
+                await update_and_start(shutdown)
         except RuntimeError as exc:
             error = str(exc)[:300]
         except Exception as exc:
