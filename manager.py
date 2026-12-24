@@ -29,7 +29,6 @@ repo = {}
 update = None
 requirements = next((p for p in (ROOT / "requirements.txt", ROOT.parent / "requirements.txt") if p.is_file()), None)
 allow_install = os.getenv("PANEL_ALLOW_DEPENDENCY_INSTALL") == "1"
-allow_install = True
 
 async def git(*args, timeout=3):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
