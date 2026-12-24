@@ -29,17 +29,21 @@ repo = {}
 update = None
 requirements = next((p for p in (ROOT / "requirements.txt", ROOT.parent / "requirements.txt") if p.is_file()), None)
 allow_install = os.getenv("PANEL_ALLOW_DEPENDENCY_INSTALL") == "1"
-allow_install = True
 
 
 async def git(*args, timeout=3):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
-    proc = await asyncio.create_subprocess_exec(
-        "git", "-C", str(ROOT), *args, env=env,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-    )
     try:
-        output, _ = await asyncio.wait_for(proc.communicate(), timeout)
+        proc = await asyncio.create_subprocess_exec(
+            "git", "-C", str(ROOT), *args, env=env,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+    except FileNotFoundError:
+        raise RuntimeError("Git executable not found inside the container") from None
+    except PermissionError:
+        raise RuntimeError("Git executable cannot be accessed by the container user") from None
+    try:
+        output, stderr = await asyncio.wait_for(proc.communicate(), timeout)
     except asyncio.TimeoutError:
         if proc.returncode is None:
             try:
@@ -49,6 +53,22 @@ async def git(*args, timeout=3):
         await proc.communicate()
         raise RuntimeError("Git timed out; refresh status before retrying")
     if proc.returncode:
+        detail = stderr.decode("utf-8", errors="replace").lower()
+        # Return known error categories, not raw stderr (which may contain credentials).
+        if "dubious ownership" in detail or "unsafe repository" in detail:
+            raise RuntimeError("Git refuses repository ownership; ask the host to check file ownership")
+        if "not a git repository" in detail:
+            raise RuntimeError("No Git checkout visible from the bot directory inside the container")
+        if "permission denied" in detail:
+            raise RuntimeError("Git permission denied; ask the host to check access")
+        if "authentication failed" in detail or "could not read username" in detail:
+            raise RuntimeError("Git remote authentication failed")
+        if "could not resolve host" in detail:
+            raise RuntimeError("Git remote hostname could not be resolved")
+        if "no upstream" in detail or "no tracking information" in detail:
+            raise RuntimeError("Git branch has no configured upstream")
+        if "unknown revision" in detail or "ambiguous argument" in detail or "bad revision" in detail:
+            raise RuntimeError("Git revision or upstream reference unavailable")
         raise RuntimeError(f"Git {args[0]} failed (exit {proc.returncode})")
     return output.decode("utf-8", errors="replace").strip()
 
@@ -62,9 +82,11 @@ async def refresh_repo():
         subject = await git("log", "-1", "--format=%s")
         dirty = bool(await git("status", "--porcelain", "--untracked-files=no"))
         repo = {"commit": commit, "branch": branch[:200], "subject": subject[:300], "dirty": dirty}
-    except (OSError, RuntimeError):
-        repo = {}
-    if previous != repo.get("commit") or not repo:
+    except RuntimeError as exc:
+        repo = {"error": str(exc)[:300]}
+    except OSError:
+        repo = {"error": "Git could not be launched inside the container"}
+    if previous != repo.get("commit") or not repo.get("commit"):
         update = None
 
 
@@ -72,15 +94,15 @@ async def check_updates():
     global update
     await refresh_repo()
     update = None
-    if not repo:
-        raise RuntimeError("Git repository unavailable")
+    if not repo.get("commit"):
+        raise RuntimeError(repo.get("error", "Git repository unavailable"))
     if repo["branch"] == "HEAD":
         raise RuntimeError("Detached HEAD; check out a branch first")
     await git("rev-parse", "--abbrev-ref", "@{upstream}")
     await git("fetch", "--no-tags", timeout=25)
     await refresh_repo()
-    if not repo:
-        raise RuntimeError("Git repository unavailable after fetch")
+    if not repo.get("commit"):
+        raise RuntimeError(repo.get("error", "Git repository unavailable after fetch"))
     counts = (await git("rev-list", "--left-right", "--count", "HEAD...@{upstream}")).split()
     ahead, behind = map(int, counts)
     update = {"ahead": ahead, "behind": behind}
@@ -119,8 +141,8 @@ async def pull():
     if running():
         raise RuntimeError("Stop the bot before pulling updates")
     await refresh_repo()
-    if not repo:
-        raise RuntimeError("Git repository unavailable")
+    if not repo.get("commit"):
+        raise RuntimeError(repo.get("error", "Git repository unavailable"))
     if repo["branch"] == "HEAD":
         raise RuntimeError("Detached HEAD; check out a branch on the host first")
     if repo["dirty"]:
@@ -192,6 +214,8 @@ async def serve(ws, shutdown):
                 await pull()
             if action == "git-status":
                 await refresh_repo()
+                if not repo.get("commit"):
+                    raise RuntimeError(repo.get("error", "Git repository unavailable"))
             if action == "check-updates":
                 await check_updates()
             if action == "install-deps":
