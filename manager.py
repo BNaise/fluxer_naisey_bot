@@ -12,6 +12,7 @@ from websockets.asyncio.client import connect
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
+load_dotenv(ROOT.parent / ".env")
 url = urlsplit(os.environ["PANEL_URL"])
 if url.scheme != "wss" and not (
     url.scheme == "ws" and url.hostname in {"localhost", "127.0.0.1", "::1"}
@@ -23,6 +24,58 @@ if len(token) < 32 or token == os.getenv("AGENT_TOKEN"):
     raise ValueError("Use a separate random MANAGER_TOKEN of at least 32 characters")
 
 child = None
+running_commit = None
+repo = {}
+
+
+async def git(*args, timeout=3):
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    proc = await asyncio.create_subprocess_exec(
+        "git", "-C", str(ROOT), *args, env=env,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        output, _ = await asyncio.wait_for(proc.communicate(), timeout)
+    except asyncio.TimeoutError:
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        await proc.communicate()
+        raise RuntimeError("Git timed out; refresh status before retrying")
+    if proc.returncode:
+        raise RuntimeError(f"Git {args[0]} failed (exit {proc.returncode})")
+    return output.decode("utf-8", errors="replace").strip()
+
+
+async def refresh_repo():
+    global repo
+    try:
+        commit = await git("rev-parse", "HEAD")
+        branch = await git("rev-parse", "--abbrev-ref", "HEAD")
+        subject = await git("log", "-1", "--format=%s")
+        dirty = bool(await git("status", "--porcelain", "--untracked-files=no"))
+        repo = {"commit": commit, "branch": branch[:200], "subject": subject[:300], "dirty": dirty}
+    except (OSError, RuntimeError):
+        repo = {}
+
+
+async def pull():
+    if running():
+        raise RuntimeError("Stop the bot before pulling updates")
+    await refresh_repo()
+    if not repo:
+        raise RuntimeError("Git repository unavailable")
+    if repo["branch"] == "HEAD":
+        raise RuntimeError("Detached HEAD; check out a branch on the host first")
+    if repo["dirty"]:
+        raise RuntimeError("Tracked files have local changes; resolve them on the host first")
+    try:
+        await git("pull", "--ff-only", "--no-rebase", "--no-autostash", timeout=15)
+    finally:
+        await refresh_repo()
+
 
 
 def running():
@@ -30,13 +83,15 @@ def running():
 
 
 async def start():
-    global child
+    global child, running_commit
     if not running():
+        await refresh_repo()
         child_env = os.environ.copy()
         child_env.pop("MANAGER_TOKEN", None)
         child = await asyncio.create_subprocess_exec(
             sys.executable, "-u", str(ROOT / "bot.py"), cwd=ROOT, env=child_env
         )
+        running_commit = repo.get("commit")
 
 
 async def stop():
@@ -55,25 +110,38 @@ async def stop():
 
 
 async def serve(ws, shutdown):
-    reply = None
+    reply = error = None
     while not shutdown.is_set():
         await ws.send(json.dumps({
             "running": running(), "exit": child.returncode if child else None,
-            "reply": reply
+            "reply": reply, "error": error, "git": repo,
+            "running_commit": running_commit if running() else None,
         }))
-        reply = None
+        reply = error = None
         try:
             message = json.loads(await asyncio.wait_for(ws.recv(), 2))
         except asyncio.TimeoutError:
             continue
-        action = message.get("action")
-        if action not in ("start", "stop", "restart") or shutdown.is_set():
+        if not isinstance(message, dict):
             continue
-        if action in ("stop", "restart"):
-            await stop()
-        if action in ("start", "restart") and not shutdown.is_set():
-            await start()
-        reply = message["id"]
+        action = message.get("action")
+        ident = message.get("id")
+        if action not in ("start", "stop", "restart", "pull", "git-status") or not isinstance(ident, str) or shutdown.is_set():
+            continue
+        try:
+            if action in ("stop", "restart"):
+                await stop()
+            if action in ("start", "restart") and not shutdown.is_set():
+                await start()
+            if action == "pull":
+                await pull()
+            if action == "git-status":
+                await refresh_repo()
+        except RuntimeError as exc:
+            error = str(exc)[:300]
+        except Exception as exc:
+            error = f"Operation failed ({type(exc).__name__})"
+        reply = ident
 
 
 async def main():
