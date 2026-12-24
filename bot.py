@@ -116,7 +116,7 @@ async def debugemojis(ctx):
 async def test(ctx):
   await ctx.reply("Bleh")
 
-@bot_command()
+@bot.command()
 @owner_only
 async def stats(ctx):
   await ctx.reply(f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}')
