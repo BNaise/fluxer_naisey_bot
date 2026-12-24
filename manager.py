@@ -26,6 +26,9 @@ if len(token) < 32 or token == os.getenv("AGENT_TOKEN"):
 child = None
 running_commit = None
 repo = {}
+update = None
+requirements = next((p for p in (ROOT / "requirements.txt", ROOT.parent / "requirements.txt") if p.is_file()), None)
+allow_install = os.getenv("PANEL_ALLOW_DEPENDENCY_INSTALL") == "1"
 
 
 async def git(*args, timeout=3):
@@ -50,7 +53,8 @@ async def git(*args, timeout=3):
 
 
 async def refresh_repo():
-    global repo
+    global repo, update
+    previous = repo.get("commit")
     try:
         commit = await git("rev-parse", "HEAD")
         branch = await git("rev-parse", "--abbrev-ref", "HEAD")
@@ -59,6 +63,55 @@ async def refresh_repo():
         repo = {"commit": commit, "branch": branch[:200], "subject": subject[:300], "dirty": dirty}
     except (OSError, RuntimeError):
         repo = {}
+    if previous != repo.get("commit") or not repo:
+        update = None
+
+
+async def check_updates():
+    global update
+    await refresh_repo()
+    update = None
+    if not repo:
+        raise RuntimeError("Git repository unavailable")
+    if repo["branch"] == "HEAD":
+        raise RuntimeError("Detached HEAD; check out a branch first")
+    await git("rev-parse", "--abbrev-ref", "@{upstream}")
+    await git("fetch", "--no-tags", timeout=25)
+    await refresh_repo()
+    if not repo:
+        raise RuntimeError("Git repository unavailable after fetch")
+    counts = (await git("rev-list", "--left-right", "--count", "HEAD...@{upstream}")).split()
+    ahead, behind = map(int, counts)
+    update = {"ahead": ahead, "behind": behind}
+
+
+async def install_dependencies():
+    if running():
+        raise RuntimeError("Stop the bot before installing dependencies")
+    if not allow_install:
+        raise RuntimeError("Host has not enabled dependency installation")
+    if requirements is None or not requirements.is_file():
+        raise RuntimeError("No requirements.txt found")
+    # Use the manager/bot interpreter, not system pip or a shell.
+    env = os.environ.copy()
+    for key in ("MANAGER_TOKEN", "AGENT_TOKEN", "PANEL_PASSWORD", "SESSION_SECRET"):
+        env.pop(key, None)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "pip", "--disable-pip-version-check", "--no-input",
+        "install", "-r", str(requirements), cwd=requirements.parent, env=env,
+    )
+    try:
+        await asyncio.wait_for(proc.wait(), 90)
+    except asyncio.TimeoutError:
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        await proc.wait()
+        raise RuntimeError("Dependency installation timed out; check the host before starting")
+    if proc.returncode:
+        raise RuntimeError(f"Dependency installation failed (exit {proc.returncode}); check host logs")
 
 
 async def pull():
@@ -116,6 +169,7 @@ async def serve(ws, shutdown):
             "running": running(), "exit": child.returncode if child else None,
             "reply": reply, "error": error, "git": repo,
             "running_commit": running_commit if running() else None,
+            "update": update, "can_install": allow_install and requirements is not None,
         }))
         reply = error = None
         try:
@@ -126,7 +180,7 @@ async def serve(ws, shutdown):
             continue
         action = message.get("action")
         ident = message.get("id")
-        if action not in ("start", "stop", "restart", "pull", "git-status") or not isinstance(ident, str) or shutdown.is_set():
+        if action not in ("start", "stop", "restart", "pull", "git-status", "check-updates", "install-deps") or not isinstance(ident, str) or shutdown.is_set():
             continue
         try:
             if action in ("stop", "restart"):
@@ -137,6 +191,10 @@ async def serve(ws, shutdown):
                 await pull()
             if action == "git-status":
                 await refresh_repo()
+            if action == "check-updates":
+                await check_updates()
+            if action == "install-deps":
+                await install_dependencies()
         except RuntimeError as exc:
             error = str(exc)[:300]
         except Exception as exc:
