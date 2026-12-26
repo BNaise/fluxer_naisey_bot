@@ -48,7 +48,8 @@ async def on_ready():
 
     global panel_task
 
-    if panel_task is None or panel_task.done():
+    panel_configured = os.getenv("PANEL_URL") and os.getenv("AGENT_TOKEN")
+    if panel_configured and (panel_task is None or panel_task.done()):
         panel_task = asyncio.create_task(connect_panel(bot))
 
     print(f"Bot is online! Logged in as {bot.user.username}")
@@ -135,11 +136,11 @@ async def sudoprefixset(ctx, new_prefix: str = None):
         return
 
     if not new_prefix:
-        current_prefix = database.get_prefix(ctx.guild.id)
+        current_prefix = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
         await ctx.reply(f"Current prefix is: `{current_prefix}`")
         return
 
-    database.set_prefix(ctx.guild.id, new_prefix)
+    await asyncio.to_thread(database.set_prefix, ctx.guild.id, new_prefix)
 
     await ctx.reply(f"Prefix changed to: `{new_prefix}`")
 
@@ -149,7 +150,7 @@ async def help(ctx):
     if ctx.guild is None:
         prefux = "!"
     else:
-        prefux = database.get_prefix(ctx.guild.id)
+        prefux = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
 
     commands_list = [
         (f"{prefux}help", "Sends this help message"),
@@ -225,12 +226,10 @@ async def hug(ctx, *, who: str = None):
         author_id = ctx.author.id
         scope_id = ctx.guild.id if ctx.guild else f"dm-{ctx.channel_id}"
 
-        last_hugger = database.get_last_hugger(scope_id, author_id)
-        if last_hugger == str(target_id):
-            reciprocal = True
-            database.clear_last_hugger(scope_id, author_id)
-        else:
-            database.set_last_hugger(scope_id, target_id, author_id)
+        try:
+            reciprocal = await asyncio.to_thread(database.record_hug, scope_id, author_id, target_id)
+        except Exception as e:
+            print(f"Couldn't record hug: {e}")
 
     if reciprocal:
         messages = [
@@ -521,6 +520,71 @@ async def cheekkiss(ctx, *, who: str = None):
         await ctx.reply("Mention someone or put someones name to kiss them on the cheek :3")
 
 @bot.command()
+async def petmix(ctx, *, args: str = None):
+    speed_ms = 40
+    text = args
+
+    if args:
+        parts = args.rsplit(" ", 1)
+        if len(parts) == 2 and parts[1].isdigit():
+            text, speed_ms = parts[0], int(parts[1])
+        elif args.isdigit():
+            text, speed_ms = None, int(args)
+
+    speed_ms = max(speed_ms, 20)
+
+    image_urls = []
+
+    # Attached images take priority
+    if ctx.attachments:
+        image_urls = [a.url for a in ctx.attachments[:10]]
+
+    # Fall back to mentioned users
+    elif ctx.mentions:
+        if len(ctx.mentions) > 1:
+            raw_ids = re.findall(r'<@!?(\d+)>', ctx.content)
+            if raw_ids:
+                mention_lookup = {str(m.id): m for m in ctx.mentions}
+                targets = [mention_lookup[i] for i in raw_ids[:10] if i in mention_lookup]
+                image_urls = [t.avatar_url for t in targets]
+        else:
+            await ctx.reply("Mention more than one user (or attach multiple images) to mix pet :3")
+            return
+
+    if not image_urls:
+        await ctx.reply("Attach images or mention multiple users to pet :3")
+        return
+
+    status = await ctx.reply("petting... 🫳")
+
+    gif_bytes = io.BytesIO()
+    try:
+        avatar_byte_list = []
+        async with aiohttp.ClientSession() as session:
+            for url in image_urls:
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    avatar_byte_list.append(io.BytesIO(await resp.read()))
+
+        await asyncio.to_thread(multi_pet_gif.make_multi_pet_gif, avatar_byte_list, gif_bytes, speed_ms)
+        gif_bytes.seek(0)
+    except Exception as e:
+        print(f"petmix failed: {e}")
+        await ctx.reply("I couldn't pet those :( Make sure they're all images and try again.")
+        await status.delete()
+        return
+
+    if ctx.attachments:
+        content = f"{ctx.author.mention} has pet the images :3"
+    else:
+        target_mentions = [t.mention for t in targets]
+        names = ", ".join(target_mentions[:-1]) + f" and {target_mentions[-1]}"
+        content = f"{ctx.author.mention} has pet {names} :3"
+
+    await ctx.reply(content=content, file=fluxer.File(gif_bytes, filename="petall.gif"))
+    await status.delete()
+
+@bot.command()
 async def pet(ctx, *, args: str = None):
     speed_ms = 40
     text = args
@@ -561,16 +625,23 @@ async def pet(ctx, *, args: str = None):
     status = await ctx.reply("petting... 🫳")
 
     files = []
-    async with aiohttp.ClientSession() as session:
-        for i, url in enumerate(image_urls):
-            async with session.get(url) as resp:
-                image_bytes = io.BytesIO(await resp.read())
+    try:
+        async with aiohttp.ClientSession() as session:
+            for i, url in enumerate(image_urls):
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    image_bytes = io.BytesIO(await resp.read())
 
-            gif_bytes = io.BytesIO()
-            await asyncio.to_thread(pet_gif.make_pet_gif, image_bytes, gif_bytes, speed_ms)
-            gif_bytes.seek(0)
+                gif_bytes = io.BytesIO()
+                await asyncio.to_thread(pet_gif.make_pet_gif, image_bytes, gif_bytes, speed_ms)
+                gif_bytes.seek(0)
 
-            files.append(fluxer.File(gif_bytes, filename=f"pet_{i}.gif"))
+                files.append(fluxer.File(gif_bytes, filename=f"pet_{i}.gif"))
+    except Exception as e:
+        print(f"pet failed: {e}")
+        await ctx.reply("I couldn't pet that :( Make sure it's an image and try again.")
+        await status.delete()
+        return
 
     if ctx.attachments:
         content = f"{ctx.author.mention} has pet the image(s) :3"
@@ -582,64 +653,6 @@ async def pet(ctx, *, args: str = None):
         content = f"{ctx.author.mention} has pet themselves :3"
 
     await ctx.reply(content=content, files=files)
-    await status.delete()
-
-@bot.command()
-async def petmix(ctx, *, args: str = None):
-    speed_ms = 40
-    text = args
-
-    if args:
-        parts = args.rsplit(" ", 1)
-        if len(parts) == 2 and parts[1].isdigit():
-            text, speed_ms = parts[0], int(parts[1])
-        elif args.isdigit():
-            text, speed_ms = None, int(args)
-
-    speed_ms = max(speed_ms, 20)
-
-    image_urls = []
-
-    # Attached images take priority
-    if ctx.attachments:
-        image_urls = [a.url for a in ctx.attachments[:10]]
-
-    # Fall back to mentioned users
-    elif ctx.mentions:
-        if len(ctx.mentions) > 1:
-            raw_ids = re.findall(r'<@!?(\d+)>', ctx.content)
-            if raw_ids:
-                mention_lookup = {str(m.id): m for m in ctx.mentions}
-                targets = [mention_lookup[i] for i in raw_ids[:10] if i in mention_lookup]
-                image_urls = [t.avatar_url for t in targets]
-        else:
-            await ctx.reply("Mention more than one user (or attach multiple images) to mix pet :3")
-            return
-
-    if not image_urls:
-        await ctx.reply("Attach images or mention multiple users to pet :3")
-        return
-
-    status = await ctx.reply("petting... 🫳")
-
-    avatar_byte_list = []
-    async with aiohttp.ClientSession() as session:
-        for url in image_urls:
-            async with session.get(url) as resp:
-                avatar_byte_list.append(io.BytesIO(await resp.read()))
-
-    gif_bytes = io.BytesIO()
-    await asyncio.to_thread(multi_pet_gif.make_multi_pet_gif, avatar_byte_list, gif_bytes, speed_ms)
-    gif_bytes.seek(0)
-
-    if ctx.attachments:
-        content = f"{ctx.author.mention} has pet the images :3"
-    else:
-        target_mentions = [t.mention for t in targets]
-        names = ", ".join(target_mentions[:-1]) + f" and {target_mentions[-1]}"
-        content = f"{ctx.author.mention} has pet {names} :3"
-
-    await ctx.reply(content=content, file=fluxer.File(gif_bytes, filename="petall.gif"))
     await status.delete()
 
 @bot.command()
@@ -1133,15 +1146,13 @@ async def roll(ctx, finish: int = None, start: int = 1):
 async def calc(ctx, *, equation: str):
 
     try:
-        result = calculator.calculate(equation)
+        result = await asyncio.to_thread(calculator.calculate_safely, equation)
     except Exception as e:
         await ctx.reply(f"Error: {e}")
         return
 
     bruh = ""
-    if result == 67:
-        bruh = " (Seriously bruh? -_-)"
-    elif result == 69:
+    if result in ("67", "69", "(67+0j)", "(69+0j)"):
         bruh = " (Seriously bruh? -_-)"
 
     if equation == "9+10":
@@ -1194,22 +1205,25 @@ async def prefixset(ctx, new_prefix: str = None):
     member = await ctx.guild.fetch_member(ctx.author.id)
     roles = await ctx.guild.fetch_roles()
 
+    guild = await bot.fetch_guild(str(ctx.guild.id))
+    is_owner = str(guild.owner_id) == str(ctx.author.id)
+
     is_admin = any(
         (role.permissions & ADMINISTRATOR) == ADMINISTRATOR
         for role in roles
         if role.id in member.roles
     )
 
-    if not is_admin:
+    if not (is_owner or is_admin):
         await ctx.reply("You need to be an admin to change the prefix.")
         return
 
     if not new_prefix:
-        current_prefix = database.get_prefix(ctx.guild.id)
+        current_prefix = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
         await ctx.reply(f"Current prefix is: `{current_prefix}`")
         return
 
-    database.set_prefix(ctx.guild.id, new_prefix)
+    await asyncio.to_thread(database.set_prefix, ctx.guild.id, new_prefix)
 
     await ctx.reply(f"Prefix changed to: `{new_prefix}`")
 

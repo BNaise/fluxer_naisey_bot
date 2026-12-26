@@ -1,3 +1,4 @@
+import asyncio
 import psycopg2
 import os
 import time
@@ -85,63 +86,43 @@ def set_prefix(server_id, prefix):
     _prefix_cache[str(server_id)] = prefix
 
 
-def get_bot_prefix(bot, message):
+async def get_bot_prefix(bot, message):
     if message.guild is None:
         return DEFAULT_PREFIX
 
-    return get_prefix(message.guild.id)
+    # Cached prefixes need no thread; only a real database read does
+    key = str(message.guild.id)
+    if key in _prefix_cache:
+        return _prefix_cache[key]
+
+    return await asyncio.to_thread(get_prefix, key)
 
 HUG_EXPIRY_DAYS = 1
 
-def get_last_hugger(server_id, target_id):
-    conn = get_connection()
-    cursor = conn.cursor()
+def record_hug(server_id, hugger_id, target_id):
+    """Save a hug. Returns True if it answers a recent hug from the target."""
+    server_id, hugger_id, target_id = str(server_id), str(hugger_id), str(target_id)
 
-    cursor.execute(
-        """SELECT hugger_id FROM last_hugged WHERE server_id = %s AND target_id = %s AND hugged_at > NOW() - make_interval(days => %s)""",
-        (str(server_id), str(target_id), HUG_EXPIRY_DAYS)
-    )
+    with closing(get_connection()) as conn, conn, conn.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM last_hugged WHERE hugged_at < NOW() - make_interval(days => %s)",
+            (HUG_EXPIRY_DAYS,)
+        )
+        cursor.execute(
+            "DELETE FROM last_hugged WHERE server_id = %s AND target_id = %s AND hugger_id = %s",
+            (server_id, hugger_id, target_id)
+        )
+        if cursor.rowcount:
+            return True
 
-    result = cursor.fetchone()
+        cursor.execute("""
+            INSERT INTO last_hugged (server_id, target_id, hugger_id, hugged_at)
+            VALUES (%s, %s, %s, NOW())
+            ON CONFLICT (server_id, target_id)
+            DO UPDATE SET hugger_id = EXCLUDED.hugger_id, hugged_at = NOW()
+        """, (server_id, target_id, hugger_id))
 
-    cursor.close()
-    conn.close()
-
-    return result[0] if result else None
-
-def set_last_hugger(server_id, target_id, hugger_id):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        INSERT INTO last_hugged (server_id, target_id, hugger_id, hugged_at)
-        VALUES (%s, %s, %s, NOW())
-        ON CONFLICT (server_id, target_id)
-        DO UPDATE SET hugger_id = EXCLUDED.hugger_id, hugged_at = NOW()
-    """, (str(server_id), str(target_id), str(hugger_id)))
-
-    cursor.execute("""
-        DELETE FROM last_hugged
-        WHERE hugged_at < NOW() - make_interval(days => %s)
-    """, (HUG_EXPIRY_DAYS,))
-
-    conn.commit()
-    cursor.close()
-    conn.close()
-
-
-def clear_last_hugger(server_id, target_id):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute(
-        "DELETE FROM last_hugged WHERE server_id = %s AND target_id = %s",
-        (str(server_id), str(target_id))
-    )
-
-    conn.commit()
-    cursor.close()
-    conn.close()
+    return False
 
 def init_db_start():
     init_db()

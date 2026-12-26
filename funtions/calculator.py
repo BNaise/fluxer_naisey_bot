@@ -1,19 +1,12 @@
 import math
 import cmath
 import re
-import signal
+import subprocess
+import sys
 
 MAX_RESULT_DIGITS = 1000
 MAX_FACTORIAL_INPUT = 10000
 CALC_TIMEOUT_SECONDS = 2
-
-
-class CalcTimeout(Exception):
-    pass
-
-
-def _timeout_handler(signum, frame):
-    raise CalcTimeout()
 
 
 def calculate(expr):
@@ -84,18 +77,36 @@ def calculate(expr):
         "rad": lambda x: x * cmath.pi / 180,
     }
 
-    signal.signal(signal.SIGALRM, _timeout_handler)
-    signal.alarm(CALC_TIMEOUT_SECONDS)
-
-    try:
-        result = eval(expr, {"__builtins__": {}}, allowed_names)
-    except CalcTimeout:
-        raise ValueError("That calculation is too large/complex to compute.")
-    finally:
-        signal.alarm(0)
+    result = eval(expr, {"__builtins__": {}}, allowed_names)
 
     if isinstance(result, (int, float, complex)):
         if len(str(result)) > MAX_RESULT_DIGITS:
             raise ValueError(f"Result too large (max {MAX_RESULT_DIGITS})")
 
     return result
+
+
+def calculate_safely(expr):
+    """Run calculate() in a separate process, so a huge sum can be killed on any OS."""
+    try:
+        done = subprocess.run(
+            [sys.executable, __file__], input=expr, capture_output=True,
+            text=True, encoding="utf-8", timeout=CALC_TIMEOUT_SECONDS
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError("That calculation is too large/complex to compute.")
+
+    if done.returncode != 0:
+        raise ValueError(done.stdout.strip() or "Couldn't calculate that.")
+
+    return done.stdout.rstrip("\n")
+
+
+if __name__ == "__main__":
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        print(calculate(sys.stdin.read()))
+    except Exception as error:
+        print(error)
+        sys.exit(1)
