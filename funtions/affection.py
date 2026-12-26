@@ -4,6 +4,9 @@ import random
 
 from fluxer import File
 from funtions import prevent_ping_everyone
+from dotenv import load_dotenv
+
+load_dotenv()
 
 with open("files/messages.json", encoding="utf-8") as f:
     MESSAGES = json.load(f)

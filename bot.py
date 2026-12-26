@@ -179,7 +179,7 @@ async def hug(ctx, *, who: str = None):
 
 @bot.command()
 async def permahug(ctx, *, who: str = None):
-    await affection(ctx, who, "permahug")
+    await affection(bot, ctx, who, "permahug")
 
 @bot.command()
 async def cuddle(ctx, *, who: str = None):
