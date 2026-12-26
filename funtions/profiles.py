@@ -83,7 +83,7 @@ async def rest(bot, method, path, payload=None, *, expected=dict):
                 code = body.get("code") if isinstance(body, dict) else None
                 if not isinstance(code, str) or not re.fullmatch(r"[A-Z_0-9]{1,70}", code):
                     code = "HTTP " + str(response.status)
-                raise ProfileError(f"Fluxer rejected this request ({code}). Reload to check your profile.")
+                raise ProfileError(f"Fluxer rejected this request ({code}).")
             return body
 
 
@@ -205,6 +205,14 @@ async def dispatch(bot, body):
     if not isinstance(scope, str) or (scope != "global" and (
             not re.fullmatch(r"[1-9][0-9]{0,19}", scope) or not bot.get_guild(int(scope)))):
         raise ProfileError("Select a server Naisey belongs to.")
+    if scope != "global" and action in ("server", "prefix", "messages", "send_message"):
+        from funtions.server_info import server_request
+        return await server_request(bot, scope, action, body)
+    if action in ("profile_image", "crop_animation"):
+        from funtions.profile_images import crop_animation, saved_image
+        if action == "profile_image":
+            return await saved_image(bot, scope, body.get("field"), body.get("hash"))
+        return await asyncio.to_thread(crop_animation, body.get("field"), body.get("image"), body.get("frame"))
     if action == "get":
         if scope == "global" and not bot.naisey_motd.available:
             await bot.naisey_motd.restore()
@@ -246,5 +254,5 @@ async def handle_profile(ws, bot, data):
     except ProfileError as exc:
         result = {"error": str(exc)}
     except Exception as exc:
-        result = {"error": f"Profile request failed ({type(exc).__name__}). Reload before retrying."}
+        result = {"error": f"Panel request failed ({type(exc).__name__}). Reload before retrying."}
     await ws.send(json.dumps({"type": "profile_result", "id": ident, "result": result}))

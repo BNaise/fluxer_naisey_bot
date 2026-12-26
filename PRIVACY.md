@@ -16,6 +16,14 @@ If you’re the owner or have the Administrator permission, Naisey sends the req
 
 The owner or an administrator can replace a field or restore the global default with `!nickname reset`, `!bio reset`, `!avatar reset` or `!banner reset`. Use your server’s prefix if it differs. Resetting a field does not delete the original message or attachment. Fluxer handles those separately under its [privacy policy](https://fluxer.com/privacy).
 
+## Server controls and chat
+
+Naisey’s panel administrators can view your server’s name, icon, banner, description and the channels available to the bot. They can also change the server’s command prefix.
+
+When an administrator opens a channel in the panel, it can display up to 30 recent messages and refresh them while the chat is open. This includes author names, message text, timestamps and whether a message has attachments. The panel uses message IDs to track updates. It excludes direct messages and age-restricted spaces. The chat feature does not save a transcript or add messages to the console log.
+
+Administrators can send text as Naisey in channels where the bot can post. These messages appear under Naisey’s account and Fluxer stores them like other channel messages.
+
 ## What Naisey keeps
 
 | Data | Purpose and retention |

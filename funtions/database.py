@@ -1,6 +1,7 @@
 import psycopg2
 import os
 import time
+from contextlib import closing
 
 DEFAULT_PREFIX = "!"
 
@@ -43,6 +44,14 @@ _db_down_until = 0.0
 DB_RETRY_SECONDS = 30
 
 
+def read_prefix(server_id):
+    """Read the saved value. A panel must distinguish an outage from a default."""
+    with closing(get_connection()) as conn, conn.cursor() as cursor:
+        cursor.execute("SELECT prefix FROM prefixes WHERE server_id = %s", (str(server_id),))
+        result = cursor.fetchone()
+    return result[0] if result else DEFAULT_PREFIX
+
+
 def get_prefix(server_id):
     global _db_down_until
 
@@ -55,40 +64,23 @@ def get_prefix(server_id):
         return DEFAULT_PREFIX
 
     try:
-        conn = get_connection()
-        try:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT prefix FROM prefixes WHERE server_id = %s",
-                (key,)
-            )
-            result = cursor.fetchone()
-            cursor.close()
-        finally:
-            conn.close()
+        prefix = read_prefix(key)
     except psycopg2.Error:
         _db_down_until = time.monotonic() + DB_RETRY_SECONDS
         return DEFAULT_PREFIX
 
-    prefix = result[0] if result else DEFAULT_PREFIX
     _prefix_cache[key] = prefix
     return prefix
 
 
 def set_prefix(server_id, prefix):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        INSERT INTO prefixes (server_id, prefix)
-        VALUES (%s, %s)
-        ON CONFLICT (server_id)
-        DO UPDATE SET prefix = EXCLUDED.prefix
-    """, (str(server_id), prefix))
-
-    conn.commit()
-    cursor.close()
-    conn.close()
+    with closing(get_connection()) as conn, conn, conn.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO prefixes (server_id, prefix)
+            VALUES (%s, %s)
+            ON CONFLICT (server_id)
+            DO UPDATE SET prefix = EXCLUDED.prefix
+        """, (str(server_id), prefix))
 
     _prefix_cache[str(server_id)] = prefix
 
