@@ -2,7 +2,7 @@
 
 Updated 26 December 2026
 
-This policy covers the Naisey bot run by BNaise on Fluxer. If someone else hosts a copy, ask that operator how they handle data.
+This policy covers the Naisey bot run by BNaise (B_Naise#1433) on Fluxer. If someone else hosts a copy, ask that operator how they handle data.
 
 ## Commands and server profiles
 
