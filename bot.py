@@ -17,8 +17,10 @@ from funtions import (
     calculator
 )
 
+from funtions.prevent_ping_everyone import is_everyone_or_here, sanitize_mass_mentions
+from funtions.affection import affection, EMOJIS
 from funtions.permissions import owner_only
-from funtions.panel import connect_panel
+from funtions.panel.panel import connect_panel
 from funtions.profile_commands import edit_server_profile
 
 panel_task = None
@@ -54,48 +56,8 @@ async def on_ready():
 
     print(f"Bot is online! Logged in as {bot.user.username}")
 
-# "@everyone" or "@here" detection
-def is_everyone_or_here(who):
-    return who is not None and who.strip().lower() in ("@everyone", "@here")
-
-def sanitize_mass_mentions(text):
-    if text is None:
-        return text
-    return re.sub(
-        r'@(everyone|here)',
-        lambda m: "@\u200b" + m.group(1),
-        text,
-        flags=re.IGNORECASE,
-    )
-
-# Emoji's
-kralsei_hug = "<:kralsei_hug:1578383266593898496>"
-kralsei_hug_blushing = "<:kralsei_hug_blushing:1557764749154852866>"
-ralsei_happy = "<:ralsei_happy:1536704107308396544>"
-ralsei_cute = "<:ralsei_cute:1536704793706237952>"
-ralsei_laughing = "<:ralsei_laughing:1583813035254878209>"
-ralsei_cute_evil = "<:ralsei_cute_evil:1536704859498090496>"
-ralsei_shocked = "<:ralsei_shocked:1536704828451848192>"
-kris_wiggle = "<a:kris_wiggle:1554569568033185794>"
-driving_in_my_caaar = "<:driving_in_my_caaar:1536703018999746561>"
-errm = "<:errm:1536703075983556608>"
-mama_miba = "<:mama_miba:1536702885125959682>"
-lancer = "<:lancer:1536703169910800384>"
-dess_shocked = "<:dess_shocked:1536702937777049600>"
-ralsei_splat = "<:ralsei_splat:1536703136217956352>"
-spamton_dance = "<a:spamton_dance:1536703206829076480>"
-your_taking_too_long = "<:your_taking_too_long:1536703302073319424>"
-take_your_time = "<:take_your_time:1536703334130384896>"
-vulkin_happy = "<:vulkin_happy:1583813479251312642>"
-friend_inside_me = "<:friend_inside_me:1536703005930303488>"
-the_final_starwalker = "<:the_final_starwalker:1583813350658158596>"
-the_original_starwalker = "<:the_original_starwalker:1555603144816201728>"
-tenna_dance = "<a:tenna_dance:1553460239368458242>"
-tenna_dance_2 = "<a:tenna_dance_2:1553460567505641473>"
-jevil_dance = "<a:jevil_dance:1583813591067262977>"
-gaster_dance = "<a:gaster_dance:1583813678610776064>"
-boooom = "<a:boooom:1583816387179053056>"
-ralsei_heart = "<:ralsei_heart:1552667848826949634>"
+# keeps code like {ralsei_happy} working
+globals().update(EMOJIS)
 
 # ---------------- Commands ----------------
 
@@ -202,322 +164,49 @@ async def help(ctx):
 # Affection
 @bot.command()
 async def hug(ctx, *, who: str = None):
-    user = ctx.author.mention
+    variant = "messages"
+    skip = (bot.user.mention, ctx.author.mention)
 
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} gives a giant hug to everyone! ^^")
-            return
-        else:
-            await ctx.reply(f"{user} gives a giant hug to everyone here! ^^")
-            return
-
-    if who == bot.user.mention:
-        await ctx.reply("Awww Thank youuu! ^^\n*Hugs you back ^^")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-    reciprocal = False
-
-    if ctx.mentions:
-        target_id = ctx.mentions[0].id
-        author_id = ctx.author.id
+    if ctx.mentions and who and who not in skip and not is_everyone_or_here(who):
         scope_id = ctx.guild.id if ctx.guild else f"dm-{ctx.channel_id}"
-
         try:
-            reciprocal = await asyncio.to_thread(database.record_hug, scope_id, author_id, target_id)
+            if await asyncio.to_thread(database.record_hug, scope_id, ctx.author.id, ctx.mentions[0].id):
+                variant = "reciprocal"
         except Exception as e:
             print(f"Couldn't record hug: {e}")
 
-    if reciprocal:
-        messages = [
-            f"{user} hugs {target} back! Aww, mutual hugs 🫂{ralsei_happy}{kralsei_hug}",
-            f"{target} hugged {user} first, and now {user} returns the favor! 🫂{kralsei_hug}",
-            f"{user} and {target} share a hug back and forth. So wholesome! {ralsei_heart}{kralsei_hug}",
-        ]
-    else:
-        messages = [
-            f"{user} tightly hugs {target} :people_hugging:{kralsei_hug}{kralsei_hug_blushing}",
-            f"{target} got absolutely loved and hugged by {user} {kralsei_hug}{kralsei_hug_blushing}{ralsei_heart}",
-            f"{user} hugs {target} so much that they won't let go :people_hugging:{kralsei_hug}{kralsei_hug_blushing}",
-            f"Hey {target}! {user} just sent you a ton of hugs! ^^ {kralsei_hug}{kralsei_hug_blushing}{ralsei_heart}",
-            f"{user} gives {target} a big warm hug! {vulkin_happy}{kralsei_hug}",
-            f"{user} wraps their arms around {target}! {kralsei_hug_blushing}",
-            f"{user} gives {target} a much-needed hug! {kralsei_hug_blushing}{ralsei_happy}",
-            f"{user} hugs {target} with all their might! {ralsei_happy}{kralsei_hug_blushing}",
-            f"{user} pulls {target} into a cozy hug! {kralsei_hug_blushing}",
-            f"{user} gives {target} a wholesome hug! {ralsei_happy}{kralsei_hug_blushing}{ralsei_heart}",
-            f"{user} hugs {target}. Awwww! {ralsei_happy}{kralsei_hug}",
-            f"HUG DETECTED! {user} has hugged {target}! {kralsei_hug}{ralsei_heart}",
-            f"{user} launches themselves at {target} with a hug! {kralsei_hug_blushing}",
-            f"{user} and {target} are temporarily trapped in a hug. {ralsei_happy}{kralsei_hug_blushing}",
-            f"{user} sends a hug directly to {target}'s soul. {kralsei_hug_blushing}{ralsei_heart}",
-            f"{user} hugs {target}. No escape. {ralsei_cute_evil}{kralsei_hug_blushing}"
-        ]
-
-    choice = random.choice(messages)
-
-    if target == user:
-        await ctx.reply(f"{user} gave themselves a hug 🫂🥺")
-    elif target:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply(f"{user} gave themselves a hug 🫂🥺")
+    await affection(bot, ctx, who, "hug", variant)
 
 @bot.command()
 async def permahug(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has permanently hugged everyone and won't let go")
-            return
-        else:
-            await ctx.reply(f"{user} has permanently hugged everyone here and won't let go")
-            return
-
-    if who == bot.user.mention:
-        await ctx.reply("Thank you! :3\n*Comforts you")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-    [
-        f"{user} permanently hugs {target} {kralsei_hug}{kralsei_hug_blushing}",
-        f"{user} hugs {target} permanently {kralsei_hug_blushing}",
-        f"{user} hugs {target} and they won't let go, ever {kralsei_hug_blushing}",
-        f"{user} hugs {target} and never let's go until the end of time and beyond {kralsei_hug_blushing}",
-        f"{user} has trapped {target} with an eternal hug {kralsei_hug}"
-    ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} gave themselves a permanent hug 🫂🥺")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply(f"{user} gave themselves a permanent hug 🫂🥺")
+    await affection(ctx, who, "permahug")
 
 @bot.command()
 async def cuddle(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} gives a giant cuddle to everyone! ^^")
-            return
-        else:
-            await ctx.reply(f"{user} gives a giant cuddle to everyone here! ^^")
-            return
-
-    if who == bot.user.mention:
-        await ctx.reply("Awwww thanks! ^w^\n*Cuddles back ^^")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    if len(ctx.mentions) < 2:
-        messages = \
-            [
-                f"{user} is cuddling {target}. Awwwww :3",
-                f"{user} and {target} are now cuddling! :3",
-                f"{user} gives {target} a warm cuddle! :3",
-                f"{user} and {target} are wrapped up in a cuddle! :3",
-                f"{user} and {target} are having a cuddle session! :3",
-                f"{user} and {target} are snuggled up together! :3",
-                f"{user} has cuddled {target} into oblivion :3",
-                f"{target} got absolutely loved and cuddled by {user} :3"
-            ]
-    elif len(ctx.mentions) >= 2:
-        messages = \
-            [
-                f"{user} gives {target} a warm cuddle! :3",
-                f"{user} has cuddled {target} into oblivion :3",
-                f"{target} got absolutely loved and cuddled by {user} :3"
-            ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} cuddled themselves??")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply(f"{user} cuddled themselves??")
+    variant = "group" if len(ctx.mentions) >= 2 else "messages"
+    await affection(bot, ctx, who, "cuddle", variant)
 
 @bot.command()
 async def praise(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    is_or_are = "is"
-    isnt = "isn't"
-    more = " "
-
-    if len(ctx.mentions) >= 2:
-      is_or_are = "are"
-      isnt = "aren't"
-      more = " guys "
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has praised everyone! (everyone likes it :3)")
-            return
-        else:
-            await ctx.reply(f"{user} has praised everyone here! (everyone (here) likes it :3)")
-            return
-
-    if who == bot.user.mention:
-        await ctx.reply("Thanks >w<\nyou're awesome too! ^//^")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-        [
-            f"Hehe ^^\n{target} {is_or_are} such a cutie! ^^",
-            f"Awwwww :3\n{target} {is_or_are} soooo cute! :33 ",
-            f"{target}! you{more}are so adorable! :3 ",
-            f"{target}! you{more}are sooo awesome! :3 ",
-            f"Awwwww! :3 {isnt} {target} sooooo cute? ^?^",
-            f"{target} {is_or_are} so cute! :3 >w<",
-            f"{target} {is_or_are} so cute that I can hug them endlessly! ^w^",
-            f"{target} {is_or_are} such a cutie patooti :3 ^~^"
-        ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} praised themselves. Must be really confident")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention a user or write someones name")
+    many = len(ctx.mentions) >= 2
+    await affection(
+        bot, ctx, who, "praise",
+        is_or_are="are" if many else "is",
+        isnt="aren't" if many else "isn't",
+        more=" guys " if many else " ",
+    )
 
 @bot.command()
 async def nuzzle(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has nuzzled everyone! Awww so cute! ^^")
-            return
-        else:
-            await ctx.reply(f"{user} has nuzzled everyone here! Awwww so cute! ^^")
-            return
-
-    if who == bot.user.mention:
-        await ctx.reply("Thanks! >w<\n*nuzzles back! ^^")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-        [
-            f"{user} nuzzles {target} like a susie plushie ^w^",
-            f"{target} is being nuzzled in 180 rpm by {user} ^^",
-            f"{target} feels the soft nuzzle of {user} :3"
-        ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} nuzzled themselves?? Impossible...")
-    elif who:
-        if choice == f"{user} nuzzles {target} like a susie plushie ^w^":
-            status = await ctx.reply("Uploading...")
-            file = fluxer.File("files/images/gifs/susie_plush_nuzzle.gif")
-            await ctx.reply(choice, file=file)
-            await status.delete()
-        else:
-            await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention a user or write someones name")
+    await affection(bot, ctx, who, "nuzzle")
 
 @bot.command()
 async def kiss(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has kissed everyone awwww ^w^")
-            return
-        else:
-            await ctx.reply(f"{user} has kissed everyone here awwww ^w^")
-            return
-    if who == bot.user.mention:
-        await ctx.reply("T-thanks? >/////<")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-    [
-        f"{user} kissed {target}! They're so cute! {ralsei_happy}",
-        f"OMG- GUYS- {user} JUST KISSED {target}!!!! {ralsei_cute}",
-        f"{user} **VIOLENTLY** pulled {target} to them and **SMOOCHED** them on the **LIPS**, not letting **ANYONE ELSE** in {ralsei_cute_evil}",
-        f"Hehehehe, {user} gave {target} a little smooooch! {ralsei_happy}"
-    ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} kissed themselves? ...how?")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention someone or put someones name to kiss them :3")
+    await affection(bot, ctx, who, "kiss")
 
 @bot.command()
 async def cheekkiss(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has kissed everyone on the cheek awwww ^w^")
-            return
-        else:
-            await ctx.reply(f"{user} has kissed everyone here on the cheek awwww ^w^")
-            return
-    if who == bot.user.mention:
-        await ctx.reply("T-thanks >///<")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-    [
-        f"{user} gave {target} a cute kiss on the cheek! Awwhh! :3 {ralsei_happy}",
-        f"{user} gave {target} a little cheek smooch! ^^ {ralsei_happy}",
-        f"{user} not so violently pulled {target} to them and pekced them on the cheek, letting everyone else in ^w^ {ralsei_happy}",
-        f"Hey guys, {user} gave {target} a little cheek smooch!!! :3 {ralsei_cute}",
-        f"Hehehe {user} is so cute, they just kissed {target} on the cheek ^^ {ralsei_cute}",
-        f"Hehehe- {user} gave {target} a peck on the cheek!!!! :3 {ralsei_heart}"
-    ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"{user} kissed themselves on the cheek? ...how?")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention someone or put someones name to kiss them on the cheek :3")
+    await affection(bot, ctx, who, "cheekkiss")
 
 @bot.command()
 async def petmix(ctx, *, args: str = None):
@@ -1000,76 +689,11 @@ async def kawkaw(ctx, *, filename: str = None):
 
 @bot.command()
 async def murder(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} has taken the genocide root 😈")
-            return
-        else:
-            await ctx.reply(f"{user} has taken the genocide root 😈")
-            return
-    if who == bot.user.mention:
-        await ctx.reply("Whaaa? what did I do? 😨")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-    [
-        f"{user} killed {target} when the light went out so no one would know it was them... >:3",
-        f"{user} just went \"BOO\", giving {target} a fatal heart attack 😨",
-        f"{user} just pulled out a bazooka and blew {target} up!?!? 😨",
-        f"{user} just went \"OOGA BOOGA\", giving {target} a fatal heart attack 😈",
-    ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply("That's suicide. Don't joke with that. If you are not okay, call a suicide helpline. Here are some resources:\n1.https://blog.opencounseling.com/suicide-hotlines/\n2.https://findahelpline.com\n3.https://en.wikipedia.org/wiki/List_of_suicide_crisis_lines\nyes we have wiki for this.")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention someone or put someones name to slay themmm >:3")
+    await affection(bot, ctx, who, "murder")
 
 @bot.command()
 async def revive(ctx, *, who: str = None):
-    user = ctx.author.mention
-
-    if is_everyone_or_here(who):
-        if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} revived everyone! yayy! they be on the pacifist root ^w^")
-            return
-        else:
-            await ctx.reply(f"{user} revived everyone! yayy! they be on the pacifist root ^w^")
-            return
-    if who == bot.user.mention:
-        await ctx.reply("awawa,,, thx ^w^")
-        return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    messages = \
-    [
-        f"{user} crouched by {target} and held `E` for a few seconds",
-        f"{user} performed a ritual and sacrificed a doll(?) to bring {target} back to life",
-        f"In a flash of light, {user} descended upon {target} and gave them the gift of another life"
-    ]
-
-    choice = random.choice(messages)
-
-    if who == user:
-        await ctx.reply(f"... Oh my god *{user}'S **IMMORTAL**-*!")
-    elif who == bot.user.mention:
-        await ctx.reply("Thankies ^^")
-    elif who:
-        await ctx.reply(choice)
-    else:
-        await ctx.reply("Mention someone or put someones name to revive them :3")
+    await affection(bot, ctx, who, "revive")
 
 @bot.command()
 async def rake(ctx):

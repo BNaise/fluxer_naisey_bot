@@ -4,11 +4,10 @@ import logging
 import json
 import sys
 import time
-import math
 from collections import deque
 from websockets.asyncio.client import connect
 from fluxer.gateway import Gateway
-from funtions.console_commands import receive_console
+from funtions.panel.console_commands import receive_console
 from funtions.motd import install_motd
 
 start_time = time.monotonic()

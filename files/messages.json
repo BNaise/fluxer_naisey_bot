@@ -1,0 +1,144 @@
+{
+  "hug": {
+    "everyone": "{user} gives a giant hug to {everyone}! ^^",
+    "to_bot": "Awww Thank youuu! ^^\n*Hugs you back ^^",
+    "to_self": "{user} gave themselves a hug 🫂🥺",
+    "no_target": "{user} gave themselves a hug 🫂🥺",
+    "messages": [
+      "{user} tightly hugs {target} :people_hugging:{kralsei_hug}{kralsei_hug_blushing}",
+      "{target} got absolutely loved and hugged by {user} {kralsei_hug}{kralsei_hug_blushing}{ralsei_heart}",
+      "{user} hugs {target} so much that they won't let go :people_hugging:{kralsei_hug}{kralsei_hug_blushing}",
+      "Hey {target}! {user} just sent you a ton of hugs! ^^ {kralsei_hug}{kralsei_hug_blushing}{ralsei_heart}",
+      "{user} gives {target} a big warm hug! {vulkin_happy}{kralsei_hug}",
+      "{user} wraps their arms around {target}! {kralsei_hug_blushing}",
+      "{user} gives {target} a much-needed hug! {kralsei_hug_blushing}{ralsei_happy}",
+      "{user} hugs {target} with all their might! {ralsei_happy}{kralsei_hug_blushing}",
+      "{user} pulls {target} into a cozy hug! {kralsei_hug_blushing}",
+      "{user} gives {target} a wholesome hug! {ralsei_happy}{kralsei_hug_blushing}{ralsei_heart}",
+      "{user} hugs {target}. Awwww! {ralsei_happy}{kralsei_hug}",
+      "HUG DETECTED! {user} has hugged {target}! {kralsei_hug}{ralsei_heart}",
+      "{user} launches themselves at {target} with a hug! {kralsei_hug_blushing}",
+      "{user} and {target} are temporarily trapped in a hug. {ralsei_happy}{kralsei_hug_blushing}",
+      "{user} sends a hug directly to {target}'s soul. {kralsei_hug_blushing}{ralsei_heart}",
+      "{user} hugs {target}. No escape. {ralsei_cute_evil}{kralsei_hug_blushing}"
+    ],
+    "reciprocal": [
+      "{user} hugs {target} back! Aww, mutual hugs 🫂{ralsei_happy}{kralsei_hug}",
+      "{target} hugged {user} first, and now {user} returns the favor! 🫂{kralsei_hug}",
+      "{user} and {target} share a hug back and forth. So wholesome! {ralsei_heart}{kralsei_hug}"
+    ]
+  },
+  "permahug": {
+    "everyone": "{user} has permanently hugged {everyone} and won't let go",
+    "to_bot": "Thank you! :3\n*Comforts you",
+    "to_self": "{user} gave themselves a permanent hug 🫂🥺",
+    "no_target": "{user} gave themselves a permanent hug 🫂🥺",
+    "messages": [
+      "{user} permanently hugs {target} {kralsei_hug}{kralsei_hug_blushing}",
+      "{user} hugs {target} permanently {kralsei_hug_blushing}",
+      "{user} hugs {target} and they won't let go, ever {kralsei_hug_blushing}",
+      "{user} hugs {target} and never let's go until the end of time and beyond {kralsei_hug_blushing}",
+      "{user} has trapped {target} with an eternal hug {kralsei_hug}"
+    ]
+  },
+  "cuddle": {
+    "everyone": "{user} gives a giant cuddle to {everyone}! ^^",
+    "to_bot": "Awwww thanks! ^w^\n*Cuddles back ^^",
+    "to_self": "{user} cuddled themselves??",
+    "no_target": "{user} cuddled themselves??",
+    "messages": [
+      "{user} is cuddling {target}. Awwwww :3",
+      "{user} and {target} are now cuddling! :3",
+      "{user} gives {target} a warm cuddle! :3",
+      "{user} and {target} are wrapped up in a cuddle! :3",
+      "{user} and {target} are having a cuddle session! :3",
+      "{user} and {target} are snuggled up together! :3",
+      "{user} has cuddled {target} into oblivion :3",
+      "{target} got absolutely loved and cuddled by {user} :3"
+    ],
+    "group": [
+      "{user} gives {target} a warm cuddle! :3",
+      "{user} has cuddled {target} into oblivion :3",
+      "{target} got absolutely loved and cuddled by {user} :3"
+    ]
+  },
+  "praise": {
+    "everyone": "{user} has praised {everyone}! ({everyone_note} likes it :3)",
+    "to_bot": "Thanks >w<\nyou're awesome too! ^//^",
+    "to_self": "{user} praised themselves. Must be really confident",
+    "no_target": "Mention a user or write someones name",
+    "messages": [
+      "Hehe ^^\n{target} {is_or_are} such a cutie! ^^",
+      "Awwwww :3\n{target} {is_or_are} soooo cute! :33 ",
+      "{target}! you{more}are so adorable! :3 ",
+      "{target}! you{more}are sooo awesome! :3 ",
+      "Awwwww! :3 {isnt} {target} sooooo cute? ^?^",
+      "{target} {is_or_are} so cute! :3 >w<",
+      "{target} {is_or_are} so cute that I can hug them endlessly! ^w^",
+      "{target} {is_or_are} such a cutie patooti :3 ^~^"
+    ]
+  },
+  "nuzzle": {
+    "everyone": "{user} has nuzzled {everyone}! Awww so cute! ^^",
+    "to_bot": "Thanks! >w<\n*nuzzles back! ^^",
+    "to_self": "{user} nuzzled themselves?? Impossible...",
+    "no_target": "Mention a user or write someones name",
+    "messages": [
+      {
+        "text": "{user} nuzzles {target} like a susie plushie ^w^",
+        "file": "files/images/gifs/susie_plush_nuzzle.gif"
+      },
+      "{target} is being nuzzled in 180 rpm by {user} ^^",
+      "{target} feels the soft nuzzle of {user} :3"
+    ]
+  },
+  "kiss": {
+    "everyone": "{user} has kissed {everyone} awwww ^w^",
+    "to_bot": "T-thanks? >/////<",
+    "to_self": "{user} kissed themselves? ...how?",
+    "no_target": "Mention someone or put someones name to kiss them :3",
+    "messages": [
+      "{user} kissed {target}! They're so cute! {ralsei_happy}",
+      "OMG- GUYS- {user} JUST KISSED {target}!!!! {ralsei_cute}",
+      "{user} **VIOLENTLY** pulled {target} to them and **SMOOCHED** them on the **LIPS**, not letting **ANYONE ELSE** in {ralsei_cute_evil}",
+      "Hehehehe, {user} gave {target} a little smooooch! {ralsei_happy}"
+    ]
+  },
+  "cheekkiss": {
+    "everyone": "{user} has kissed {everyone} on the cheek awwww ^w^",
+    "to_bot": "T-thanks >///<",
+    "to_self": "{user} kissed themselves on the cheek? ...how?",
+    "no_target": "Mention someone or put someones name to kiss them on the cheek :3",
+    "messages": [
+      "{user} gave {target} a cute kiss on the cheek! Awwhh! :3 {ralsei_happy}",
+      "{user} gave {target} a little cheek smooch! ^^ {ralsei_happy}",
+      "{user} not so violently pulled {target} to them and pekced them on the cheek, letting everyone else in ^w^ {ralsei_happy}",
+      "Hey guys, {user} gave {target} a little cheek smooch!!! :3 {ralsei_cute}",
+      "Hehehe {user} is so cute, they just kissed {target} on the cheek ^^ {ralsei_cute}",
+      "Hehehe- {user} gave {target} a peck on the cheek!!!! :3 {ralsei_heart}"
+    ]
+  },
+  "murder": {
+    "everyone": "{user} has taken the genocide root 😈",
+    "to_bot": "Whaaa? what did I do? 😨",
+    "to_self": "That's suicide. Don't joke with that. If you are not okay, call a suicide helpline. Here are some resources:\n1.https://blog.opencounseling.com/suicide-hotlines/\n2.https://findahelpline.com\n3.https://en.wikipedia.org/wiki/List_of_suicide_crisis_lines\nyes we have wiki for this.",
+    "no_target": "Mention someone or put someones name to slay themmm >:3",
+    "messages": [
+      "{user} killed {target} when the light went out so no one would know it was them... >:3",
+      "{user} just went \"BOO\", giving {target} a fatal heart attack 😨",
+      "{user} just pulled out a bazooka and blew {target} up!?!? 😨",
+      "{user} just went \"OOGA BOOGA\", giving {target} a fatal heart attack 😈"
+    ]
+  },
+  "revive": {
+    "everyone": "{user} revived everyone! yayy! they be on the pacifist root ^w^",
+    "to_bot": "awawa,,, thx ^w^",
+    "to_self": "... Oh my god *{user}'S **IMMORTAL**-*!",
+    "no_target": "Mention someone or put someones name to revive them :3",
+    "messages": [
+      "{user} crouched by {target} and held `E` for a few seconds",
+      "{user} performed a ritual and sacrificed a doll(?) to bring {target} back to life",
+      "In a flash of light, {user} descended upon {target} and gave them the gift of another life"
+    ]
+  }
+}
