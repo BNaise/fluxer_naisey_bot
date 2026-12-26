@@ -10,7 +10,7 @@ from io import BytesIO
 import aiohttp
 from PIL import Image
 
-from funtions.motd import STATES
+from funtions.customise import MAX_STATUS_LENGTH, STATES
 
 API = "https://fluxer.com/api/v1"
 MAX_FILE = 10 * 1024 * 1024
@@ -57,7 +57,7 @@ def validate(scope, changes):
         if not isinstance(nick, str) or len(nick.strip()) > 32 or any(c in nick for c in "\r\n\0"):
             raise ProfileError("Use a single line of up to 32 characters for the nickname.")
         changes["nick"] = nick.strip() or None
-    for field, limit in (("bio", 320), ("motd", 128)):
+    for field, limit in (("bio", 320), ("motd", MAX_STATUS_LENGTH)):
         value = changes.get(field)
         if value is not None:
             if not isinstance(value, str) or len(value) > limit or "\0" in value:
@@ -148,14 +148,14 @@ async def read_profile(bot, scope):
     if str(user["id"]) != uid or data.get("profile_limited"):
         raise ProfileError("Fluxer did not return Naisey's full profile.")
     # Server profile commands can run before the panel has initialized presence storage.
-    motd = getattr(bot, "naisey_motd", None)
-    text, status = motd.current() if motd else (None, "online")
+    custom_status = getattr(bot, "naisey_status", None)
+    text, status = custom_status.current() if custom_status else (None, "online")
     base = {"name": user.get("global_name") or user["username"],
             "avatar": user.get("avatar"), "banner": profile.get("banner"),
             "bio": profile.get("bio"), "motd": text, "status": status}
     result = {"bot_id": uid, "scope": scope, "name": base["name"],
               "username": user["username"], "global": base, "values": base, "flags": 0,
-              "motd_available": bool(motd and motd.available)}
+              "motd_available": bool(custom_status and custom_status.available)}
     if scope != "global":
         member = data.get("guild_member")
         if not member:
@@ -214,8 +214,8 @@ async def dispatch(bot, body):
             return await saved_image(bot, scope, body.get("field"), body.get("hash"))
         return await asyncio.to_thread(crop_animation, body.get("field"), body.get("image"), body.get("frame"))
     if action == "get":
-        if scope == "global" and not bot.naisey_motd.available:
-            await bot.naisey_motd.restore()
+        if scope == "global" and not bot.naisey_status.available:
+            await bot.naisey_status.restore()
         return await read_profile(bot, scope)
     if action != "save":
         raise ProfileError("Unknown profile request.")
@@ -235,7 +235,7 @@ async def dispatch(bot, body):
         await rest(bot, "PATCH", f"/guilds/{scope}/members/@me", patch)
     if scope == "global":
         try:
-            warnings_out.append(await bot.naisey_motd.save(changes))
+            warnings_out.append(await bot.naisey_status.save(changes))
         except Exception:
             warnings_out.append("MOTD storage failed. Check the bot's PostgreSQL connection and try again.")
     result = await read_profile(bot, scope)

@@ -8,7 +8,7 @@ from collections import deque
 from websockets.asyncio.client import connect
 from fluxer.gateway import Gateway
 from funtions.panel.console_commands import receive_console
-from funtions.motd import install_motd
+from funtions.customise import install_custom_status
 
 start_time = time.monotonic()
 
@@ -100,7 +100,7 @@ async def read_panel(ws, bot):
 async def connect_panel(bot):
     url = os.environ["PANEL_URL"]
     token = os.environ["AGENT_TOKEN"]
-    await install_motd(bot).restore()
+    await install_custom_status(bot).restore()
 
     while True:
         try:

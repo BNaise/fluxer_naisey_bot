@@ -3,6 +3,7 @@ import asyncio
 import json
 
 from funtions import profiles, server_info
+from funtions.customise import MAX_STATUS_LENGTH, STATES
 
 
 async def execute(bot, action, args, latency):
@@ -12,13 +13,13 @@ async def execute(bot, action, args, latency):
         return f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}'
     if action == 'presence':
         parts = args.split(maxsplit=1)
-        if not parts or parts[0] not in {'online', 'idle', 'dnd'}:
+        if not parts or parts[0] not in STATES:
             raise ValueError('Use presence online|idle|dnd [text]')
         status = parts[0]
         activity = parts[1] if len(parts) == 2 else None
-        if activity and len(activity) > 128:
-            raise ValueError('Status text must be at most 128 characters')
-        warning = await bot.naisey_motd.save({'motd': activity, 'status': status})
+        if activity and len(activity) > MAX_STATUS_LENGTH:
+            raise ValueError(f'Status text must be at most {MAX_STATUS_LENGTH} characters')
+        warning = await bot.naisey_status.save({'motd': activity, 'status': status})
         return warning or f'Presence sent ({status}).'
     if action == 'send':
         parts = args.split(maxsplit=1)
