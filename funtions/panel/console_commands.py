@@ -1,6 +1,7 @@
 """Explicit bot commands only; no shell execution or arbitrary Python."""
 import asyncio
 import json
+import re
 
 from funtions import profiles, server_info
 from funtions.customise import MAX_STATUS_LENGTH, STATES
@@ -33,10 +34,7 @@ async def execute(bot, action, args, latency):
 
 async def receive_console(ws, bot, latency):
     # This is the only reader for the agent socket.
-    try:
-        raw = await asyncio.wait_for(ws.recv(), 1)
-    except TimeoutError:
-        return
+    raw = await ws.receive_str()
     try:
         data = json.loads(raw)
     except (ValueError, TypeError):
@@ -44,7 +42,7 @@ async def receive_console(ws, bot, latency):
     if not isinstance(data, dict):
         return
     if data.get('type') == 'profile_request':
-        await profiles.handle_profile(ws, bot, data)
+        await handle_profile(ws, bot, data)
         return
     if data.get('type') != 'console_command':
         return
@@ -60,4 +58,17 @@ async def receive_console(ws, bot, latency):
         ok, message = False, 'Command timed out; outcome unknown.'
     except Exception as exc:
         ok, message = False, f'Command failed ({type(exc).__name__}).'
-    await ws.send(json.dumps({'type': 'console_result', 'id': ident, 'ok': ok, 'message': message}))
+    await ws.send_json({'type': 'console_result', 'id': ident, 'ok': ok, 'message': message})
+
+
+async def handle_profile(ws, bot, data):
+    ident = data.get("id")
+    if not isinstance(ident, str) or not re.fullmatch(r"[0-9a-f]{32}", ident):
+        return
+    try:
+        result = await asyncio.wait_for(profiles.dispatch(bot, data.get("body")), timeout=36)
+    except profiles.ProfileError as exc:
+        result = {"error": str(exc)}
+    except Exception as exc:
+        result = {"error": f"Panel request failed ({type(exc).__name__}). Reload before retrying."}
+    await ws.send_json({"type": "profile_result", "id": ident, "result": result})

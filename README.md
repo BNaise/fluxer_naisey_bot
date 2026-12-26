@@ -40,17 +40,14 @@ Naisey needs **Change Nickname** for nickname edits. Some profile features depen
 
 ## Deploying
 
-This bot is hosted by Avatar locally on their server pc
-and is controlled by a panel that only I and Avatar have access to (code that makes it work with the panel exists here, sowwy).
-The database runs on [Neon](https://console.neon.tech), a permanent free Postgres host.
+Naisey uses PostgreSQL for persistent settings. The management panel is optional.
 
-### 1. Fork/clone this repo
+### 1. Fork or clone this repo
 
-### 2. Create a Neon database
-- Go to console.neon.tech and sign up
-- Create a new project
-- Copy the connection string it gives you — looks like:
-  postgresql://user:password@ep-xxxx.region.aws.neon.tech/dbname?sslmode=require
+### 2. Set up PostgreSQL
+
+Use a local PostgreSQL instance, a Docker database or a hosted provider such as Neon.
+Set `DATABASE_URL` to the connection string for your database.
 
 ### 3. To run it locally
 1. pip install -r requirements.txt
@@ -65,10 +62,21 @@ The database runs on [Neon](https://console.neon.tech), a permanent free Postgre
 | DEBUG | let it to "True" and it'll use TOKEN2 for debugging purposes |
 | OWNER_IDS | set it to your user_id from fluxer and owner only command will only work for you |
 | API_URL | api url for running this bot on different intense then fluxer.com (not setting it will use fluxer.com) |
-| PANEL_URL | url for a potential panel |
-| AGENT_TOKEN | Agent token for such panel |
-| MANAGER_TOKEN | Manager token for such panel (both agent and manager token has to be same on panel side and bot side) |
 
-3. Then:
-   python bot.py
-   (if you want to control it through a panel then: python manager.py)
+3. Run `python bot.py`. No panel settings, manager process or `funtions/panel/` folder are required.
+   Saved global MOTD and presence are restored on Fluxer Ready, even in standalone mode.
+
+### Optional panel
+
+Leave the panel settings unset for standalone use. To disable an existing setup without
+removing credentials, set `PANEL_ENABLED=false` and restart. This also makes
+`python manager.py` launch the standalone bot directly.
+
+- For the dashboard agent, set `PANEL_URL` to the agent WebSocket endpoint
+  (for example `wss://panel.example.com/ws/agent`) and set `AGENT_TOKEN` to match the panel.
+  Use `ws://` only on localhost. Run `python bot.py`.
+- For start, stop and update controls, also set a separate random `MANAGER_TOKEN`
+  of at least 32 characters on both sides. Run `python manager.py` instead.
+  Without a manager token or panel URL this entry point runs the bot directly.
+- Existing configured installations stay enabled unless explicitly disabled.
+  The agent retries dropped connections in the background.

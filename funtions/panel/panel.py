@@ -1,124 +1,131 @@
-import os
+"""Optional dashboard agent. Importing this module has no runtime hooks."""
 import asyncio
 import logging
-import json
+import os
 import sys
 import time
 from collections import deque
-from websockets.asyncio.client import connect
-from fluxer.gateway import Gateway
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+
 from funtions.panel.console_commands import receive_console
-from funtions.customise import install_custom_status
+from funtions.panel.socket_client import connect
 
-start_time = time.monotonic()
-
-log_queue = deque(maxlen=500)
 
 class PanelStream:
-    def __init__(self, stream):
+    def __init__(self, stream, queue):
         self.stream = stream
+        self.queue = queue
 
     def write(self, text):
-        self.stream.write(text)
-
+        written = self.stream.write(text)
         if text.strip():
-            log_queue.append(text.rstrip())
-
-        return len(text)
-
-    def flush(self):
-        self.stream.flush()
+            self.queue.append(text.rstrip())
+        return written
 
     def __getattr__(self, name):
         return getattr(self.stream, name)
 
 
-sys.stdout = PanelStream(sys.stdout)
-sys.stderr = PanelStream(sys.stderr)
-
 class PanelLogHandler(logging.Handler):
+    def __init__(self, queue):
+        super().__init__()
+        self.queue = queue
+
     def emit(self, record):
-        log_queue.append(self.format(record))
+        self.queue.append(self.format(record))
 
 
-handler = PanelLogHandler()
-handler.setFormatter(
-    logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s"
-    )
-)
+@contextmanager
+def capture_logs(queue):
+    root = logging.getLogger()
+    previous = root.level
+    handler = PanelLogHandler(queue)
+    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    try:
+        with redirect_stdout(PanelStream(sys.stdout, queue)), redirect_stderr(PanelStream(sys.stderr, queue)):
+            yield
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(previous)
+        handler.close()
 
-logging.getLogger().addHandler(handler)
-logging.getLogger().setLevel(logging.INFO)
 
-gateway_latency = None
-_original_heartbeat = Gateway._send_heartbeat
+class Agent:
+    def __init__(self, bot):
+        self.bot = bot
+        self.started = time.monotonic()
+        self.logs = deque(maxlen=500)
+        self.latency = None
+        self.measurement = None
 
-
-async def tracked_heartbeat(self):
-    global gateway_latency
-
-    start = time.monotonic()
-    await _original_heartbeat(self)
-
-    async def measure():
-        global gateway_latency
-
-        while not self._last_heartbeat_ack:
-            if not self.is_connected or time.monotonic() - start > 10:
-                gateway_latency = None
+    async def measure(self, gateway, start):
+        while not gateway._last_heartbeat_ack:
+            if not gateway.is_connected or time.monotonic() - start > 10:
+                self.latency = None
                 return
-
             await asyncio.sleep(0.01)
+        self.latency = round((time.monotonic() - start) * 1000)
 
-        gateway_latency = round((time.monotonic() - start) * 1000)
+    @contextmanager
+    def track_latency(self):
+        gateway = self.bot._gateway
+        original = gateway._send_heartbeat
 
-    asyncio.create_task(measure())
+        async def heartbeat():
+            start = time.monotonic()
+            await original()
+            if self.measurement:
+                self.measurement.cancel()
+            self.measurement = asyncio.create_task(self.measure(gateway, start))
 
+        gateway._send_heartbeat = heartbeat
+        try:
+            yield
+        finally:
+            gateway._send_heartbeat = original
+            if self.measurement:
+                self.measurement.cancel()
 
-Gateway._send_heartbeat = tracked_heartbeat
+    async def report(self, ws):
+        while True:
+            await ws.send_str("heartbeat")
+            await ws.send_json({
+                "type": "stats", "uptime": int(time.monotonic() - self.started),
+                "servers": len(self.bot.guilds), "latency": self.latency,
+                "members": sum(g.member_count or 0 for g in self.bot.guilds),
+            })
+            while self.logs:
+                await ws.send_json({"type": "log", "message": self.logs.popleft()})
+            await asyncio.sleep(1)
 
-async def report_panel(ws, bot):
-    # Continue heartbeats while profile images are uploading.
-    while True:
-        await ws.send("heartbeat")
-        await ws.send(json.dumps({
-            "type": "stats", "uptime": int(time.monotonic() - start_time),
-            "servers": len(bot.guilds), "latency": gateway_latency,
-            "members": sum(g.member_count or 0 for g in bot.guilds)
-        }))
-        while log_queue:
-            await ws.send(json.dumps({"type": "log", "message": log_queue.popleft()}))
-        await asyncio.sleep(1)
+    async def read(self, ws):
+        while True:
+            await receive_console(ws, self.bot, self.latency)
 
-
-async def read_panel(ws, bot):
-    while True:
-        await receive_console(ws, bot, gateway_latency)
+    async def serve(self, ws):
+        tasks = [asyncio.create_task(fn(ws)) for fn in (self.report, self.read)]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def connect_panel(bot):
+    agent = Agent(bot)
     url = os.environ["PANEL_URL"]
     token = os.environ["AGENT_TOKEN"]
-    await install_custom_status(bot).restore()
-
-    while True:
-        try:
-            async with connect(
-                url,
-                max_size=28 * 1024 * 1024,
-                additional_headers={"Authorization": f"Bearer {token}"}
-            ) as ws:
-                print("Connected to panel!")
-                tasks = [asyncio.create_task(fn(ws, bot)) for fn in (report_panel, read_panel)]
-                try:
-                    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                    for task in done:
-                        task.result()
-                finally:
-                    for task in tasks:
-                        task.cancel()
-                    await asyncio.gather(*tasks, return_exceptions=True)
-        except Exception as e:
-            print(f"Panel connection failed: {e}")
-            await asyncio.sleep(10)
+    with agent.track_latency(), capture_logs(agent.logs):
+        while True:
+            try:
+                async with connect(url, token, max_size=28 * 1024 * 1024) as ws:
+                    print("Connected to panel!")
+                    await agent.serve(ws)
+            except Exception as exc:
+                print("Panel connection failed:", type(exc).__name__)
+                await asyncio.sleep(10)

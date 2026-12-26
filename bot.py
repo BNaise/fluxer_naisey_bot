@@ -1,63 +1,27 @@
+import asyncio
 import os
 import random
-import io
 import re
 
-import aiohttp
-import asyncio
-
 import fluxer
-
 from dotenv import load_dotenv
 
-from funtions import (
-    database,
-    pet_gif,
-    multi_pet_gif,
-    calculator
-)
-
-from funtions.prevent_ping_everyone import is_everyone_or_here, sanitize_mass_mentions
+from funtions import calculator, database
 from funtions.affection import affection, EMOJIS
+from funtions.clips import play_clip
 from funtions.permissions import owner_only
-from funtions.panel.panel import connect_panel
+from funtions.pets import send_pets
+from funtions.prevent_ping_everyone import is_everyone_or_here, sanitize_mass_mentions
 from funtions.profile_commands import edit_server_profile
-
-panel_task = None
+from funtions.startup import install_startup
 
 load_dotenv()
-
-DATABASE_URL = os.getenv("DATABASE_URL")
-DEBUG = os.getenv("DEBUG")
-
-# Debug the bot
-debug = False
-
-if DEBUG == "True":
-    debug = True
-
-#Starts Database
-database.init_db_start()
-
-if not debug:
-    #Sets the prefix
-    bot = fluxer.Bot(command_prefix=database.get_bot_prefix, intents=fluxer.Intents.all())
-else:
-    bot = fluxer.Bot(command_prefix="!", intents=fluxer.Intents.all())
-
-@bot.event
-async def on_ready():
-
-    global panel_task
-
-    panel_configured = os.getenv("PANEL_URL") and os.getenv("AGENT_TOKEN")
-    if panel_configured and (panel_task is None or panel_task.done()):
-        panel_task = asyncio.create_task(connect_panel(bot))
-
-    print(f"Bot is online! Logged in as {bot.user.username}")
-
-# keeps code like {ralsei_happy} working
-globals().update(EMOJIS)
+debug = os.getenv("DEBUG") == "True"
+bot = fluxer.Bot(
+    command_prefix="!" if debug else database.get_bot_prefix,
+    intents=fluxer.Intents.all(),
+)
+install_startup(bot)
 
 # ---------------- Commands ----------------
 
@@ -65,30 +29,34 @@ globals().update(EMOJIS)
 @bot.command()
 @owner_only
 async def debugemojis(ctx):
-    messages = (f"{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
-                f"{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
-                f"{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
-                f"{errm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
-                f"{spamton_dance}{your_taking_too_long}{take_your_time}"
-                f"{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
-                f"{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}\nbleh")
+    messages = ("{kralsei_hug}{kralsei_hug_blushing}{ralsei_happy}"
+                "{ralsei_cute}{ralsei_laughing}{ralsei_cute_evil}"
+                "{ralsei_shocked}{kris_wiggle}{driving_in_my_caaar}"
+                "{errm}{mama_miba}{lancer}{dess_shocked}{ralsei_splat}"
+                "{spamton_dance}{your_taking_too_long}{take_your_time}"
+                "{vulkin_happy}{friend_inside_me}{the_final_starwalker}{the_original_starwalker}"
+                "{tenna_dance}{tenna_dance_2}{jevil_dance}{gaster_dance}{boooom}{ralsei_heart}\nbleh").format_map(EMOJIS)
 
     await ctx.reply(messages)
+
 
 @bot.command()
 @owner_only
 async def test(ctx):
-  await ctx.reply("Bleh")
+    await ctx.reply("Bleh")
+
 
 @bot.command()
 @owner_only
 async def stats(ctx):
-  await ctx.reply(f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}')
+    await ctx.reply(f'Servers: {len(bot.guilds)} | Members: {sum(g.member_count or 0 for g in bot.guilds)}')
+
 
 @bot.command()
 @owner_only
 async def meow(ctx):
-  await ctx.reply("Mrrroww ^w^")
+    await ctx.reply("Mrrroww ^w^")
+
 
 @bot.command()
 @owner_only
@@ -97,6 +65,10 @@ async def sudoprefixset(ctx, new_prefix: str = None):
         await ctx.reply("This only works in a server, not DMs.")
         return
 
+    await update_prefix(ctx, new_prefix)
+
+
+async def update_prefix(ctx, new_prefix):
     if not new_prefix:
         current_prefix = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
         await ctx.reply(f"Current prefix is: `{current_prefix}`")
@@ -110,46 +82,46 @@ async def sudoprefixset(ctx, new_prefix: str = None):
 @bot.command()
 async def help(ctx):
     if ctx.guild is None:
-        prefux = "!"
+        prefix = "!"
     else:
-        prefux = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
+        prefix = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
 
     commands_list = [
-        (f"{prefux}help", "Sends this help message"),
-        (f"{prefux}hug <user>", "Hug someone ^^"),
-        (f"{prefux}permahug <user>", "Hug someone forever :3"),
-        (f"{prefux}cuddle <user>", "Cuddle someone ^w^"),
-        (f"{prefux}nuzzle <user>", "Nuzzle someone ~^w^~"),
-        (f"{prefux}kiss <user>", "Kiss someone >w<"),
-        (f"{prefux}cheekkiss <user>", "Kiss someone on the cheek >v<"),
-        (f"{prefux}praise <user>", "Praise someone :D"),
-        (f"{prefux}ship <user1> <user2>", "Mention two people to ship them ^^"),
-        (f"{prefux}silly [user]", "Be silly, optionally at someone >:3"),
-        (f"{prefux}murder <user>", "Murderrrr >:3"),
-        (f"{prefux}revive <user>", "Revive the dead ^w^"),
-        (f"{prefux}deltarot", "Says Deltarot"),
-        (f"{prefux}gamble", "Let's go gambling!!"),
-        (f"{prefux}coinflip", "Flip a coin"),
-        (f"{prefux}bored", "Bored -_-"),
-        (f"{prefux}yogurt", "Gurt"),
-        (f"{prefux}starwalker", "Starwalker :)"),
-        (f"{prefux}roll <max> [min=1]", "Random number between min and max"),
-        (f"{prefux}calc <equation>", "Calculator — type `list` as the equation for functions"),
-        (f"{prefux}avatar [user]", "Get a user's avatar (yours if no user given)"),
-        (f"{prefux}nickname <name>", "Set my nickname here (owner or admin)"),
-        (f"{prefux}bio <text>", "Set my bio here (owner or admin)"),
-        (f"{prefux}avatar set", "Attach one image for my server avatar (owner or admin)"),
-        (f"{prefux}banner set", "Attach one image for my server banner (owner or admin)"),
-        (f"{prefux}pet [user/image...] [speed=40]", "Pet up to 10 users/images — separate gifs. Lower speed number = faster pet"),
-        (f"{prefux}petmix [user/image...] [speed=40]", "Same as pet, but one combined gif"),
-        (f"{prefux}flowery [name/list/grep <text>]", "Flowery voice clips"),
-        (f"{prefux}kawkaw [name/list/grep <text>]", "Kawkaw clips"),
-        (f"{prefux}prefixset <prefix>", "Change the bot's prefix — admin only"),
-        (f"{prefux}this one is a secret >:3", "Can ya find it? Ow<*"),
+        (f"{prefix}help", "Sends this help message"),
+        (f"{prefix}hug <user>", "Hug someone ^^"),
+        (f"{prefix}permahug <user>", "Hug someone forever :3"),
+        (f"{prefix}cuddle <user>", "Cuddle someone ^w^"),
+        (f"{prefix}nuzzle <user>", "Nuzzle someone ~^w^~"),
+        (f"{prefix}kiss <user>", "Kiss someone >w<"),
+        (f"{prefix}cheekkiss <user>", "Kiss someone on the cheek >v<"),
+        (f"{prefix}praise <user>", "Praise someone :D"),
+        (f"{prefix}ship <user1> <user2>", "Mention two people to ship them ^^"),
+        (f"{prefix}silly [user]", "Be silly, optionally at someone >:3"),
+        (f"{prefix}murder <user>", "Murderrrr >:3"),
+        (f"{prefix}revive <user>", "Revive the dead ^w^"),
+        (f"{prefix}deltarot", "Says Deltarot"),
+        (f"{prefix}gamble", "Let's go gambling!!"),
+        (f"{prefix}coinflip", "Flip a coin"),
+        (f"{prefix}bored", "Bored -_-"),
+        (f"{prefix}yogurt", "Gurt"),
+        (f"{prefix}starwalker", "Starwalker :)"),
+        (f"{prefix}roll <max> [min=1]", "Random number between min and max"),
+        (f"{prefix}calc <equation>", "Calculator — type `list` as the equation for functions"),
+        (f"{prefix}avatar [user]", "Get a user's avatar (yours if no user given)"),
+        (f"{prefix}nickname <name>", "Set my nickname here (owner or admin)"),
+        (f"{prefix}bio <text>", "Set my bio here (owner or admin)"),
+        (f"{prefix}avatar set", "Attach one image for my server avatar (owner or admin)"),
+        (f"{prefix}banner set", "Attach one image for my server banner (owner or admin)"),
+        (f"{prefix}pet [user/image...] [speed=40]", "Pet up to 10 users/images — separate gifs. Lower speed number = faster pet"),
+        (f"{prefix}petmix [user/image...] [speed=40]", "Same as pet, but one combined gif"),
+        (f"{prefix}flowery [name/list/grep <text>]", "Flowery voice clips"),
+        (f"{prefix}kawkaw [name/list/grep <text>]", "Kawkaw clips"),
+        (f"{prefix}prefixset <prefix>", "Change the bot's prefix — admin only"),
+        (f"{prefix}this one is a secret >:3", "Can ya find it? Ow<*"),
     ]
 
     lines = [f"`{cmd}` — {desc}" for cmd, desc in commands_list]
-    lines.append(f"To restore one global default, use `reset` after the command, e.g. `{prefux}avatar reset`.")
+    lines.append(f"To restore one global default, use `reset` after the command, e.g. `{prefix}avatar reset`.")
     lines.append("[Privacy policy](https://github.com/BNaise/fluxer_naisey_bot/blob/master/PRIVACY.md)")
 
     embed = fluxer.Embed(
@@ -177,14 +149,17 @@ async def hug(ctx, *, who: str = None):
 
     await affection(bot, ctx, who, "hug", variant)
 
+
 @bot.command()
 async def permahug(ctx, *, who: str = None):
     await affection(bot, ctx, who, "permahug")
+
 
 @bot.command()
 async def cuddle(ctx, *, who: str = None):
     variant = "group" if len(ctx.mentions) >= 2 else "messages"
     await affection(bot, ctx, who, "cuddle", variant)
+
 
 @bot.command()
 async def praise(ctx, *, who: str = None):
@@ -196,153 +171,31 @@ async def praise(ctx, *, who: str = None):
         more=" guys " if many else " ",
     )
 
+
 @bot.command()
 async def nuzzle(ctx, *, who: str = None):
     await affection(bot, ctx, who, "nuzzle")
+
 
 @bot.command()
 async def kiss(ctx, *, who: str = None):
     await affection(bot, ctx, who, "kiss")
 
+
 @bot.command()
 async def cheekkiss(ctx, *, who: str = None):
     await affection(bot, ctx, who, "cheekkiss")
 
+
 @bot.command()
 async def petmix(ctx, *, args: str = None):
-    speed_ms = 40
-    text = args
+    await send_pets(ctx, args, mix=True)
 
-    if args:
-        parts = args.rsplit(" ", 1)
-        if len(parts) == 2 and parts[1].isdigit():
-            text, speed_ms = parts[0], int(parts[1])
-        elif args.isdigit():
-            text, speed_ms = None, int(args)
-
-    speed_ms = max(speed_ms, 20)
-
-    image_urls = []
-
-    # Attached images take priority
-    if ctx.attachments:
-        image_urls = [a.url for a in ctx.attachments[:10]]
-
-    # Fall back to mentioned users
-    elif ctx.mentions:
-        if len(ctx.mentions) > 1:
-            raw_ids = re.findall(r'<@!?(\d+)>', ctx.content)
-            if raw_ids:
-                mention_lookup = {str(m.id): m for m in ctx.mentions}
-                targets = [mention_lookup[i] for i in raw_ids[:10] if i in mention_lookup]
-                image_urls = [t.avatar_url for t in targets]
-        else:
-            await ctx.reply("Mention more than one user (or attach multiple images) to mix pet :3")
-            return
-
-    if not image_urls:
-        await ctx.reply("Attach images or mention multiple users to pet :3")
-        return
-
-    status = await ctx.reply("petting... 🫳")
-
-    gif_bytes = io.BytesIO()
-    try:
-        avatar_byte_list = []
-        async with aiohttp.ClientSession() as session:
-            for url in image_urls:
-                async with session.get(url) as resp:
-                    resp.raise_for_status()
-                    avatar_byte_list.append(io.BytesIO(await resp.read()))
-
-        await asyncio.to_thread(multi_pet_gif.make_multi_pet_gif, avatar_byte_list, gif_bytes, speed_ms)
-        gif_bytes.seek(0)
-    except Exception as e:
-        print(f"petmix failed: {e}")
-        await ctx.reply("I couldn't pet those :( Make sure they're all images and try again.")
-        await status.delete()
-        return
-
-    if ctx.attachments:
-        content = f"{ctx.author.mention} has pet the images :3"
-    else:
-        target_mentions = [t.mention for t in targets]
-        names = ", ".join(target_mentions[:-1]) + f" and {target_mentions[-1]}"
-        content = f"{ctx.author.mention} has pet {names} :3"
-
-    await ctx.reply(content=content, file=fluxer.File(gif_bytes, filename="petall.gif"))
-    await status.delete()
 
 @bot.command()
 async def pet(ctx, *, args: str = None):
-    speed_ms = 40
-    text = args
+    await send_pets(ctx, args)
 
-    user = ctx.author.mention
-
-    if args:
-        parts = args.rsplit(" ", 1)
-        if len(parts) == 2 and parts[1].isdigit():
-            text, speed_ms = parts[0], int(parts[1])
-        elif args.isdigit():
-            text, speed_ms = None, int(args)
-
-    speed_ms = max(speed_ms, 20)
-
-    image_urls = []
-
-    # Attached images take priority
-    if ctx.attachments:
-        image_urls = [a.url for a in ctx.attachments[:10]]
-
-    # Fall back to mentioned users
-    elif ctx.mentions:
-        raw_ids = re.findall(r'<@!?(\d+)>', ctx.content)
-        if raw_ids:
-            mention_lookup = {str(m.id): m for m in ctx.mentions}
-            targets = [mention_lookup[i] for i in raw_ids[:10] if i in mention_lookup]
-            image_urls = [t.avatar_url for t in targets]
-
-    # Default to the author's own avatar
-    elif not args or args.isdigit():
-        image_urls = [ctx.author.avatar_url]
-
-    if not image_urls:
-        await ctx.reply("Mention someone, attach an image, or type nothing to pet yourself :3")
-        return
-
-    status = await ctx.reply("petting... 🫳")
-
-    files = []
-    try:
-        async with aiohttp.ClientSession() as session:
-            for i, url in enumerate(image_urls):
-                async with session.get(url) as resp:
-                    resp.raise_for_status()
-                    image_bytes = io.BytesIO(await resp.read())
-
-                gif_bytes = io.BytesIO()
-                await asyncio.to_thread(pet_gif.make_pet_gif, image_bytes, gif_bytes, speed_ms)
-                gif_bytes.seek(0)
-
-                files.append(fluxer.File(gif_bytes, filename=f"pet_{i}.gif"))
-    except Exception as e:
-        print(f"pet failed: {e}")
-        await ctx.reply("I couldn't pet that :( Make sure it's an image and try again.")
-        await status.delete()
-        return
-
-    if ctx.attachments:
-        content = f"{ctx.author.mention} has pet the image(s) :3"
-    elif ctx.mentions:
-        target_mentions = [t.mention for t in targets]
-        names = target_mentions[0] if len(target_mentions) == 1 else ", ".join(target_mentions[:-1]) + f" and {target_mentions[-1]}"
-        content = f"{ctx.author.mention} has pet {names} :3"
-    else:
-        content = f"{ctx.author.mention} has pet themselves :3"
-
-    await ctx.reply(content=content, files=files)
-    await status.delete()
 
 @bot.command()
 async def ship(ctx, *, args: str = None):
@@ -409,48 +262,30 @@ async def ship(ctx, *, args: str = None):
 async def silly(ctx, *, who: str = None):
     user = ctx.author.mention
 
-    if who:
+    if is_everyone_or_here(who):
+        audience = "everyone" if who.strip().lower() == "@everyone" else "everyone in here"
+        return await ctx.reply(f"{user} does silly thing to {audience} >:3")
+    if who and who == bot.user.mention:
+        return await ctx.reply("Wawa? OwO")
 
-      if is_everyone_or_here(who):
-          if who.strip().lower() == "@everyone":
-            await ctx.reply(f"{user} does silly thing to everyone >:3")
-            return
-          else:
-            await ctx.reply(f"{user} does silly thing to everyone in here >:3")
-            return
-      if who == bot.user.mention:
-          await ctx.reply("Wawa? OwO")
-          return
-
-    who = sanitize_mass_mentions(who) if who else who
-
-    target = who
-
-    if not who:
-        messages = \
-            [
-              "Bleh",
-              "Meow :3",
-              "Mrewwww :3",
-              "Nyaaaaa~",
-              "Nyon!",
-              "Ueueleuleuleue!",
-              f"{kris_wiggle}"
-            ]
+    target = sanitize_mass_mentions(who)
+    if not target:
+        messages = [
+            "Bleh", "Meow :3", "Mrewwww :3", "Nyaaaaa~", "Nyon!",
+            "Ueueleuleuleue!", EMOJIS["kris_wiggle"],
+        ]
     else:
-        messages = \
-            [
-              f"Ummmm {target}! {user} is purring at you ^w^",
-              f"Hehe {target}! {user} is meowing at you :3 ",
-              f"{user} is meowing at {target}! ~ ^w^ ~",
-              f"{target} is getting nuzzled by {user} ^^",
-              f"{user} is gently patting {target}'s head :3",
-              f"{target}! {user} tackles you with a hug :3"
-            ]
+        messages = [
+            f"Ummmm {target}! {user} is purring at you ^w^",
+            f"Hehe {target}! {user} is meowing at you :3 ",
+            f"{user} is meowing at {target}! ~ ^w^ ~",
+            f"{target} is getting nuzzled by {user} ^^",
+            f"{user} is gently patting {target}'s head :3",
+            f"{target}! {user} tackles you with a hug :3"
+        ]
 
-    choice = random.choice(messages)
+    await ctx.reply(random.choice(messages))
 
-    await ctx.reply(choice)
 
 @bot.command()
 async def deltarot(ctx):
@@ -498,9 +333,9 @@ async def deltarot(ctx):
             "PINK AND YELLOW?!?! 🩷=💛",
             "*Why wold Chara do this?!?!",## naise add chara doing What me??? pose to this line pls!!! :3 ty already!! :3 oh and i added the png lol it is Chara_What_Me.png in the files/images folder :3 ##
             "I am Frisk.",
-            f"{gaster_dance}",
-            f"{friend_inside_me}",
-            f"CHAOS CHAOS! {jevil_dance}",
+            EMOJIS["gaster_dance"],
+            EMOJIS["friend_inside_me"],
+            f"CHAOS CHAOS! {EMOJIS['jevil_dance']}",
         ]
 
     choice = random.choice(messages)
@@ -514,6 +349,7 @@ async def deltarot(ctx):
     else:
         await ctx.reply(choice)
 
+
 @bot.command()
 async def gamble(ctx):
 
@@ -522,178 +358,26 @@ async def gamble(ctx):
 
     await ctx.reply(random.choice(messages))
 
+
 @bot.command()
 async def flowery(ctx, *, filename: str = None):
-    filename = sanitize_mass_mentions(filename) if filename else filename
-    flowery_folder = "files/audio/flowery_voice_clips/"
-    files = os.listdir(flowery_folder)
-    if not files:
-        await ctx.reply("No files in the folder!")
-        return
+    await play_clip(ctx, filename, "flowery")
 
-    if filename and filename.lower() == "list":
-        embed = fluxer.Embed(
-            title="Flowery clips",
-            description="\n".join(f"- {f}" for f in sorted(files)),
-            color=0x52F0EF,
-        )
-        try:
-            await ctx.author.send(embed=embed)
-            await ctx.reply("Sent you the list in DMs!")
-        except Exception:
-            await ctx.reply("Couldn't DM you - check your privacy setting allow DMs from server members.")
-        return
-    elif filename and filename.lower() == "ls":
-        embed = fluxer.Embed(
-            title="Flowery clips",
-            description="\n".join(f"- {f}" for f in sorted(files)),
-            color=0x52F0EF,
-        )
-        try:
-            await ctx.author.send(embed=embed)
-            await ctx.reply("Sent you the list in DMs!")
-        except Exception:
-            await ctx.reply("Couldn't DM you - check your privacy setting allow DMs from server members.")
-        return
-
-    if filename:
-        parts = filename.split(maxsplit=1)
-        if parts and parts[0].lower() == "grep":
-            if len(parts) < 2:
-                await ctx.reply("Usage: `flowery grep <text>`")
-                return
-
-            query = parts[1].lower()
-            found = [f for f in sorted(files) if query in f.lower()]
-
-            if not found:
-                await ctx.reply(f"No clips matching `{parts[1]}`.")
-                return
-
-            embed = fluxer.Embed(
-                title=f"Flowery clips matching \"{parts[1]}\"",
-                description="\n".join(f"- {f}" for f in found),
-                color=0x52F0EF,
-            )
-
-            if len(found) <= 15:
-                await ctx.reply(embed=embed)
-            else:
-                try:
-                    await ctx.reply(embed=embed)
-                except Exception:
-                    await ctx.reply("Try a more specific search.")
-            return
-
-    if filename:
-        search = filename.lower()
-        matches = [
-            f for f in files
-            if f.lower() == search or os.path.splitext(f)[0].lower() == search
-        ]
-
-        if not matches:
-            await ctx.reply(f"Couldn't find `{filename}` in the folder.")
-            return
-
-        choice = matches[0]
-    else:
-        choice = random.choice(files)
-
-    path = os.path.join(flowery_folder, choice)
-
-    status = await ctx.reply("uploading... 🌸")
-
-    await ctx.reply(file=fluxer.File(path, filename=choice))
-    await status.delete()
 
 @bot.command()
 async def kawkaw(ctx, *, filename: str = None):
-    filename = sanitize_mass_mentions(filename) if filename else filename
-    kawkaw_folder = "files/audio/kawkaw/"
-    files = os.listdir(kawkaw_folder)
-    if not files:
-        await ctx.reply("No files in the folder!")
-        return
+    await play_clip(ctx, filename, "kawkaw")
 
-    if filename and filename.lower() == "list":
-        embed = fluxer.Embed(
-            title="Kawkaw :3",
-            description="\n".join(f"- {f}" for f in sorted(files)),
-            color=0x52F0EF,
-        )
-
-        await ctx.reply(embed=embed)
-        return
-
-    elif filename and filename.lower() == "ls":
-        embed = fluxer.Embed(
-            title="Kawkaw :3",
-            description="\n".join(f"- {f}" for f in sorted(files)),
-            color=0x52F0EF,
-        )
-
-        await ctx.reply(embed=embed)
-        return
-
-    if filename:
-        parts = filename.split(maxsplit=1)
-        if parts and parts[0].lower() == "grep":
-            if len(parts) < 2:
-                await ctx.reply("Usage: `kawkaw grep <text>`")
-                return
-
-            query = parts[1].lower()
-            found = [f for f in sorted(files) if query in f.lower()]
-
-            if not found:
-                await ctx.reply(f"No clips matching `{parts[1]}`.")
-                return
-
-            embed = fluxer.Embed(
-                title=f"Kawkaw clips matching \"{parts[1]}\"",
-                description="\n".join(f"- {f}" for f in found),
-                color=0x52F0EF,
-            )
-
-            if len(found) <= 15:
-                await ctx.reply(embed=embed)
-            else:
-                try:
-                    await ctx.reply(embed=embed)
-                except Exception:
-                    await ctx.reply("Try a more specific search.")
-            return
-
-    if filename:
-        search = filename.lower()
-        matches = [
-            f for f in files
-            if f.lower() == search or os.path.splitext(f)[0].lower() == search
-        ]
-
-        if not matches:
-            await ctx.reply(f"Couldn't find `{filename}` in the folder.")
-            return
-
-        choice = matches[0]
-    else:
-        choice = random.choice(files)
-
-    path = os.path.join(kawkaw_folder, choice)
-
-    status = await ctx.reply("uploading...")
-
-    await ctx.reply(file=fluxer.File(path, filename=choice))
-    await status.delete()
 
 @bot.command()
 async def murder(ctx, *, who: str = None):
     await affection(bot, ctx, who, "murder")
 
+
 @bot.command()
 async def revive(ctx, *, who: str = None):
     await affection(bot, ctx, who, "revive")
+
 
 @bot.command()
 async def rake(ctx):
@@ -706,6 +390,7 @@ async def rake(ctx):
     file = fluxer.File(choice)
     await ctx.reply(file=file)
     await status.delete()
+
 
 @bot.command()
 async def starwalker(ctx):
@@ -730,12 +415,14 @@ async def starwalker(ctx):
     await ctx.reply(choice, file=file)
     await status.delete()
 
+
 @bot.command()
 async def bored(ctx):
     file = fluxer.File("files/images/gifs/bernii_bored.gif")
     status = await ctx.reply("uploading...")
     await ctx.reply(file=file)
     await status.delete()
+
 
 @bot.command()
 async def yogurt(ctx):
@@ -744,6 +431,7 @@ async def yogurt(ctx):
     file = fluxer.File(gurt)
     await ctx.reply(file=file)
     await status.delete()
+
 
 @bot.command()
 async def waf(ctx):
@@ -766,6 +454,7 @@ async def roll(ctx, finish: int = None, start: int = 1):
     else:
         await ctx.reply("Please enter a number")
 
+
 @bot.command()
 async def calc(ctx, *, equation: str):
 
@@ -779,24 +468,26 @@ async def calc(ctx, *, equation: str):
     if result in ("67", "69", "(67+0j)", "(69+0j)"):
         bruh = " (Seriously bruh? -_-)"
 
-    if equation == "9+10":
-        await ctx.reply(f"{equation} =\n21")
-    elif equation == "9 + 10":
+    if equation in ("9+10", "9 + 10"):
         await ctx.reply(f"{equation} =\n21")
     else:
         await ctx.reply(f"{equation} =\n{result}{bruh}")
+
 
 @bot.command()
 async def nickname(ctx):
     await edit_server_profile(bot, ctx, "nickname")
 
+
 @bot.command()
 async def bio(ctx):
     await edit_server_profile(bot, ctx, "bio")
 
+
 @bot.command()
 async def banner(ctx):
     await edit_server_profile(bot, ctx, "banner")
+
 
 @bot.command()
 async def avatar(ctx, *, who: str = None):
@@ -817,6 +508,7 @@ async def avatar(ctx, *, who: str = None):
     embed.set_image(url=target.avatar_url)
     await ctx.reply(embed=embed)
     await status.delete()
+
 
 @bot.command()
 async def prefixset(ctx, new_prefix: str = None):
@@ -842,14 +534,8 @@ async def prefixset(ctx, new_prefix: str = None):
         await ctx.reply("You need to be an admin to change the prefix.")
         return
 
-    if not new_prefix:
-        current_prefix = await asyncio.to_thread(database.get_prefix, ctx.guild.id)
-        await ctx.reply(f"Current prefix is: `{current_prefix}`")
-        return
+    await update_prefix(ctx, new_prefix)
 
-    await asyncio.to_thread(database.set_prefix, ctx.guild.id, new_prefix)
-
-    await ctx.reply(f"Prefix changed to: `{new_prefix}`")
 
 @bot.command()
 async def coinflip(ctx):
@@ -860,10 +546,6 @@ async def coinflip(ctx):
     choice = random.choice(messages)
     await ctx.reply("The coin has landed on: " + choice)
 
-# 4. Run the bot using your Fluxer token
 if __name__ == "__main__":
-    if not debug:
-        TOKEN = os.getenv('TOKEN')
-    else:
-        TOKEN = os.getenv('TOKEN2')
-    bot.run(TOKEN)
+    database.init_db_start()
+    bot.run(os.getenv("TOKEN2" if debug else "TOKEN"))

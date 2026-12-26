@@ -1,6 +1,5 @@
-"""Run this instead of bot.py. Only manages its own child process."""
+"""Optional supervisor for the bot process, with standalone fallback."""
 import asyncio
-import json
 import os
 from pathlib import Path
 import signal
@@ -8,21 +7,13 @@ import sys
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from websockets.asyncio.client import connect
+
+from funtions.startup import panel_enabled
+
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 load_dotenv(ROOT.parent / ".env")
-url = urlsplit(os.environ["PANEL_URL"])
-if url.scheme != "wss" and not (
-    url.scheme == "ws" and url.hostname in {"localhost", "127.0.0.1", "::1"}
-):
-    raise ValueError("Use wss:// for remote panels")
-endpoint = url._replace(path="/ws/manager", query="", fragment="").geturl()
-token = os.environ["MANAGER_TOKEN"]
-if len(token) < 32 or token == os.getenv("AGENT_TOKEN"):
-    raise ValueError("Use a separate random MANAGER_TOKEN of at least 32 characters")
-
 child = None
 running_commit = None
 repo = {}
@@ -221,15 +212,15 @@ async def update_and_start(shutdown):
 async def serve(ws, shutdown):
     reply = error = None
     while not shutdown.is_set():
-        await ws.send(json.dumps({
+        await ws.send_json({
             "running": running(), "exit": child.returncode if child else None,
             "reply": reply, "error": error, "git": repo,
             "running_commit": running_commit if running() else None,
             "update": update, "can_install": allow_install and requirements is not None,
-        }))
+        })
         reply = error = None
         try:
-            message = json.loads(await asyncio.wait_for(ws.recv(), 2))
+            message = await ws.receive_json(timeout=2)
         except asyncio.TimeoutError:
             continue
         if not isinstance(message, dict):
@@ -262,7 +253,13 @@ async def serve(ws, shutdown):
         reply = ident
 
 
-async def main():
+async def main(connect):
+    url = urlsplit(os.environ["PANEL_URL"])
+    endpoint = url._replace(path="/ws/manager", query="", fragment="").geturl()
+    token = os.environ["MANAGER_TOKEN"]
+    if len(token) < 32 or token == os.getenv("AGENT_TOKEN"):
+        raise ValueError("Use a separate random MANAGER_TOKEN of at least 32 characters")
+
     shutdown = asyncio.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         try:
@@ -273,11 +270,7 @@ async def main():
         await start()
         while not shutdown.is_set():
             try:
-                async with connect(
-                    endpoint, additional_headers={"Authorization": "Bearer " + token},
-                    open_timeout=5, close_timeout=2, ping_interval=10, ping_timeout=10,
-                    max_size=2048
-                ) as ws:
+                async with connect(endpoint, token, max_size=2048) as ws:
                     await serve(ws, shutdown)
             except Exception as exc:
                 print("Panel manager disconnected:", type(exc).__name__, flush=True)
@@ -290,4 +283,14 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    if panel_enabled() and os.getenv("PANEL_URL") and os.getenv("MANAGER_TOKEN"):
+        try:
+            from funtions.panel.socket_client import connect
+        except ImportError:
+            print("Manager unavailable. Starting the bot directly.", flush=True)
+        else:
+            asyncio.run(main(connect))
+            sys.exit(0)
+
+    os.chdir(ROOT)
+    os.execv(sys.executable, [sys.executable, "-u", str(ROOT / "bot.py")])

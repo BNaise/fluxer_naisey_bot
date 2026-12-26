@@ -2,7 +2,6 @@
 import asyncio
 import base64
 import binascii
-import json
 import re
 import warnings
 from io import BytesIO
@@ -147,7 +146,6 @@ async def read_profile(bot, scope):
     user, profile = data["user"], data["user_profile"]
     if str(user["id"]) != uid or data.get("profile_limited"):
         raise ProfileError("Fluxer did not return Naisey's full profile.")
-    # Server profile commands can run before the panel has initialized presence storage.
     custom_status = getattr(bot, "naisey_status", None)
     text, status = custom_status.current() if custom_status else (None, "online")
     base = {"name": user.get("global_name") or user["username"],
@@ -243,16 +241,3 @@ async def dispatch(bot, body):
         warnings_out.append(check_saved(before, result, native))
     result["warning"] = " ".join(filter(None, warnings_out))
     return result
-
-
-async def handle_profile(ws, bot, data):
-    ident = data.get("id")
-    if not isinstance(ident, str) or not re.fullmatch(r"[0-9a-f]{32}", ident):
-        return
-    try:
-        result = await asyncio.wait_for(dispatch(bot, data.get("body")), timeout=36)
-    except ProfileError as exc:
-        result = {"error": str(exc)}
-    except Exception as exc:
-        result = {"error": f"Panel request failed ({type(exc).__name__}). Reload before retrying."}
-    await ws.send(json.dumps({"type": "profile_result", "id": ident, "result": result}))
