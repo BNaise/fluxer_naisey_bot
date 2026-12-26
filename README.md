@@ -1,7 +1,22 @@
 It's a silly little fluxer bot for silly little things like hugging, cuddling, petting etc.
 [Invite it from here](https://web.fluxer.app/oauth2/authorize?client_id=1548951710439833600&scope=bot&permissions=117760)
 
-Privacy policy: [PRIVACY.md](PRIVACY.md)
+[Privacy policy](PRIVACY.md)
+
+## Server profiles
+
+The server owner and members with the **Administrator** permission can customise Naisey in that server. Use the server’s configured prefix in place of `!`. Run commands in a channel where you’re comfortable sharing the text or file.
+
+| Field | Set it | Restore the global default |
+| --- | --- | --- |
+| Nickname | `!nickname Garden Cat` (up to 32 characters) | `!nickname reset` |
+| Bio | `!bio Welcome to the garden!` (up to 320 characters) | `!bio reset` |
+| Profile picture | `!avatar set` with one image attached | `!avatar reset` |
+| Banner | `!banner set` with one image attached | `!banner reset` |
+
+Upload a PNG, JPEG, WebP or GIF up to 10 MiB with the command. Image links are not accepted. `!avatar` and `!avatar @user` still show someone’s avatar.
+
+Naisey needs **Change Nickname** for nickname edits. Some profile features depend on [Fluxer’s server profile limits](https://docs.fluxer.com/http-api/guild-members/#modify-current-guild-member).
 
 ## Deploying
 

@@ -147,14 +147,15 @@ async def read_profile(bot, scope):
     user, profile = data["user"], data["user_profile"]
     if str(user["id"]) != uid or data.get("profile_limited"):
         raise ProfileError("Fluxer did not return Naisey's full profile.")
-    motd = bot.naisey_motd
-    text, status = motd.current()
+    # Chat commands can run before the panel has initialized presence storage.
+    motd = getattr(bot, "naisey_motd", None)
+    text, status = motd.current() if motd else (None, "online")
     base = {"name": user.get("global_name") or user["username"],
             "avatar": user.get("avatar"), "banner": profile.get("banner"),
             "bio": profile.get("bio"), "motd": text, "status": status}
     result = {"bot_id": uid, "scope": scope, "name": base["name"],
               "username": user["username"], "global": base, "values": base, "flags": 0,
-              "motd_available": motd.available}
+              "motd_available": bool(motd and motd.available)}
     if scope != "global":
         member = data.get("guild_member")
         if not member:

@@ -19,6 +19,7 @@ from funtions import (
 
 from funtions.permissions import owner_only
 from funtions.panel import connect_panel
+from funtions.profile_commands import edit_server_profile
 
 panel_task = None
 
@@ -172,6 +173,10 @@ async def help(ctx):
         (f"{prefux}roll <max> [min=1]", "Random number between min and max"),
         (f"{prefux}calc <equation>", "Calculator — type `list` as the equation for functions"),
         (f"{prefux}avatar [user]", "Get a user's avatar (yours if no user given)"),
+        (f"{prefux}nickname <name>", "Set my nickname here (owner or admin)"),
+        (f"{prefux}bio <text>", "Set my bio here (owner or admin)"),
+        (f"{prefux}avatar set", "Attach one image for my server avatar (owner or admin)"),
+        (f"{prefux}banner set", "Attach one image for my server banner (owner or admin)"),
         (f"{prefux}pet [user/image...] [speed=40]", "Pet up to 10 users/images — separate gifs. Lower speed number = faster pet"),
         (f"{prefux}petmix [user/image...] [speed=40]", "Same as pet, but one combined gif"),
         (f"{prefux}flowery [name/list/grep <text>]", "Flowery voice clips"),
@@ -181,6 +186,8 @@ async def help(ctx):
     ]
 
     lines = [f"`{cmd}` — {desc}" for cmd, desc in commands_list]
+    lines.append(f"To restore one global default, use `reset` after the command, e.g. `{prefux}avatar reset`.")
+    lines.append("[Privacy policy](https://github.com/BNaise/fluxer_naisey_bot/blob/master/PRIVACY.md)")
 
     embed = fluxer.Embed(
         title="Naisey's commands",
@@ -1145,7 +1152,22 @@ async def calc(ctx, *, equation: str):
         await ctx.reply(f"{equation} =\n{result}{bruh}")
 
 @bot.command()
+async def nickname(ctx):
+    await edit_server_profile(bot, ctx, "nickname")
+
+@bot.command()
+async def bio(ctx):
+    await edit_server_profile(bot, ctx, "bio")
+
+@bot.command()
+async def banner(ctx):
+    await edit_server_profile(bot, ctx, "banner")
+
+@bot.command()
 async def avatar(ctx, *, who: str = None):
+    if who and who.split(maxsplit=1)[0].casefold() in {"set", "reset"}:
+        return await edit_server_profile(bot, ctx, "avatar")
+
     if ctx.mentions:
         target = ctx.mentions[0]
     else:

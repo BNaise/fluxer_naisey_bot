@@ -1,57 +1,33 @@
-# NaiseyBot Privacy Policy
+# Naisey privacy policy
 
-*Last updated: Oct 13, 2026*
+Updated 26 December 2026
 
-NaiseyBot is a Fluxer bot with commands like hugging, cuddling, petting and some Deltarune related commands. This policy explains what little data it does collect, why, and how long it sticks around.
+This policy covers the Naisey bot run by BNaise on Fluxer. If someone else hosts a copy, ask that operator how they handle data.
 
-## Data We Collect
+## Commands and server profiles
 
-NaiseyBot stores a small amount of data in a database to make a couple of features work:
+Naisey receives messages that Fluxer makes available to the bot. It checks the prefix and uses the command text, user and channel IDs, server ID, mentions and attachments as needed to respond. For example, avatar and pet commands can fetch a profile image or an image you attach.
 
-- **Server ID and custom prefix** — if a server admin sets a custom command prefix, we store that server's ID alongside the prefix they chose.
-- **Hug-tracking records** — to detect when a hug is returned, we temporarily store the server ID, the target user's ID, the hugger's user ID, and the timestamp of the most recent hug between that pair in that server.
+When you use a server profile command, Naisey checks your user ID against the server owner ID from Fluxer. For other members, it checks the current role IDs and permissions for that server. Naisey does not save these permission checks in its database.
 
-Server IDs and user IDs are just numbers Fluxer assigns to every server and account — they are not usernames, display names, or any part of your profile.
+If you’re the owner or have the Administrator permission, Naisey sends the requested nickname, bio, avatar or banner to Fluxer for that server. Naisey processes uploaded images in memory. These commands do not create a separate database copy of the text or files.
 
-## Why We Collect It
+**Share only what you want others to see.** People who can read the channel can see your command and attachments. The resulting profile can be visible to other people in the server and to Naisey’s panel administrators. Deleting your message does not undo a profile change.
 
-- **Prefixes** let each server customize the character used to trigger commands, instead of everyone being stuck with the default.
-- **Hug-tracking** lets the bot notice when you hug someone back, so it can send a special "mutual hug" message instead of the usual random one.
+The owner or an administrator can replace a field or restore the global default with `!nickname reset`, `!bio reset`, `!avatar reset` or `!banner reset`. Use your server’s prefix if it differs. Resetting a field does not delete the original message or attachment. Fluxer handles those separately under its [privacy policy](https://fluxer.com/privacy).
 
-## Data Retention
+## What Naisey keeps
 
-- **Prefix data** is kept until a server admin changes it again, or until the bot is removed from that server.
-- **Hug-tracking data** automatically expires — if a hug isn't returned within 1 day, the record is deleted the next time anyone in that server uses the hug command. It never accumulates indefinitely.
+| Data | Purpose and retention |
+| --- | --- |
+| Server ID and custom prefix | To recognise commands. Changing the prefix replaces the saved value. Removing the bot does not automatically delete this row. |
+| Hug records | To recognise a returned hug. A record contains a server ID or DM channel ID, both users’ IDs and a timestamp. A returned hug clears the matching record. A new hug can replace the previous record for that recipient. Records stop counting after one day and are deleted the next time a hug record is written. |
+| Bot ID, global status text and presence | To restore Naisey’s status after a restart. A new setting replaces the previous value. |
+| Server IDs, names and icon references | To display the server picker in the admin panel. Naisey refreshes this in-memory cache when the list loads and clears it on restart. |
+| Operational logs | To diagnose errors. The bot and panel each buffer up to 500 recent log entries in memory. Hosting services may retain separate logs. |
 
-## Data We Do Not Collect
+Naisey’s database does not keep a chat transcript. The bot and panel use hosting and database services to operate. Naisey does not sell your data.
 
-NaiseyBot does **not** store:
+## Questions and deletion requests
 
-- Message content
-- Usernames or display names
-- Avatars or profile pictures (fetched live each time a command needs one, never saved)
-- Direct messages
-- Voice data
-- Any personal information beyond the numeric IDs described above
-
-## Third-Party Sharing
-
-Your data is never sold, shared, or handed off to third parties. It's used only internally, to run the features described above.
-
-## Your Rights
-
-- A server admin can reset the server's prefix at any time with the prefix-set command.
-- Removing the bot from a server stops all further data collection for that server.
-- You can contact the developer (see Contact below) to request your hug-tracking data be deleted early, before it expires on its own.
-
-## Hosting and Security
-
-NaiseyBot and its database run on third-party hosting providers. Reasonable security practices are used to protect stored data, though as with any online service, no method of storage is 100% guaranteed secure.
-
-## Changes to This Policy
-
-This policy may be updated as the bot's features change. The "last updated" date at the top will always reflect the most recent revision.
-
-## Contact
-
-Questions or data deletion requests can be sent via the bot's GitHub repository: [github.com/BNaise/fluxer\_naisey\_bot](https://github.com/BNaise/fluxer_naisey_bot).
+To request removal of a stored prefix or hug record, or to ask about your data, contact BNaise through the [project repository](https://github.com/BNaise/fluxer_naisey_bot/issues). GitHub issues are public. Ask for a private way to follow up before sharing any IDs, messages or files.
