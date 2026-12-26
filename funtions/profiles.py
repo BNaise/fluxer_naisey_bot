@@ -43,13 +43,20 @@ def check_image(value):
 
 
 def validate(scope, changes):
-    allowed = {"motd", "status"} if scope == "global" else {"avatar", "banner", "bio"}
+    allowed = {"motd", "status"} if scope == "global" else {"nick", "avatar", "banner", "bio"}
     if not isinstance(changes, dict) or not changes or changes.keys() - allowed:
         if scope == "global":
+            if isinstance(changes, dict) and "nick" in changes:
+                raise ProfileError("Select a server to change its nickname.")
             raise ProfileError("Use the owner helper for global images and bio.")
-        raise ProfileError("Only the avatar, banner and bio can be changed for a server.")
+        raise ProfileError("Only the nickname, avatar, banner and bio can be changed for a server.")
     if "status" in changes and changes["status"] not in STATES:
         raise ProfileError("Unknown presence.")
+    nick = changes.get("nick")
+    if nick is not None:
+        if not isinstance(nick, str) or len(nick.strip()) > 32 or any(c in nick for c in "\r\n\0"):
+            raise ProfileError("Use a single line of up to 32 characters for the nickname.")
+        changes["nick"] = nick.strip() or None
     for field, limit in (("bio", 320), ("motd", 128)):
         value = changes.get(field)
         if value is not None:
@@ -142,9 +149,10 @@ async def read_profile(bot, scope):
         raise ProfileError("Fluxer did not return Naisey's full profile.")
     motd = bot.naisey_motd
     text, status = motd.current()
-    base = {"avatar": user.get("avatar"), "banner": profile.get("banner"),
+    base = {"name": user.get("global_name") or user["username"],
+            "avatar": user.get("avatar"), "banner": profile.get("banner"),
             "bio": profile.get("bio"), "motd": text, "status": status}
-    result = {"bot_id": uid, "scope": scope, "name": user.get("global_name") or user["username"],
+    result = {"bot_id": uid, "scope": scope, "name": base["name"],
               "username": user["username"], "global": base, "values": base, "flags": 0,
               "motd_available": motd.available}
     if scope != "global":
@@ -154,13 +162,15 @@ async def read_profile(bot, scope):
         guild = data.get("guild_member_profile") or {}
         result.update(name=member.get("nick") or result["name"],
                       flags=int(member.get("profile_flags") or 0),
-                      values={"avatar": member.get("avatar"),
+                      values={"nick": member.get("nick") or None,
+                              "avatar": member.get("avatar"),
                               "banner": guild.get("banner", member.get("banner")),
                               "bio": guild.get("bio")})
     return result
 
 
 def check_saved(before, after, patch):
+    warnings_out = []
     changed = []
     for key, requested in patch.items():
         actual = after["values"][key]
@@ -172,12 +182,14 @@ def check_saved(before, after, patch):
                     changed.append(key)
             elif actual is not None:
                 changed.append(key)
+        elif key == "nick" and requested != actual:
+            warnings_out.append("Fluxer didn't apply the nickname. Check Naisey's Change Nickname permission in this server.")
         elif requested != actual:
             changed.append(key)
     if changed:
-        return ("Fluxer did not confirm changes to " + ", ".join(changed) +
-                ". The preview shows the returned profile. Check server profile availability.")
-    return None
+        warnings_out.append("Fluxer did not confirm changes to " + ", ".join(changed) +
+                            ". The preview shows the returned profile. Check server profile availability.")
+    return " ".join(warnings_out)
 
 
 async def dispatch(bot, body):
@@ -200,7 +212,7 @@ async def dispatch(bot, body):
         raise ProfileError("Unknown profile request.")
     changes = body.get("changes")
     validate(scope, changes)
-    native = {k: v for k, v in changes.items() if k in ("avatar", "banner", "bio")}
+    native = changes if scope != "global" else {}
     warnings_out = []
     if native:
         before = await read_profile(bot, scope)
