@@ -3,10 +3,11 @@ import asyncio
 from datetime import datetime, timezone
 import re
 
+import aiohttp
 from fluxer import Permissions
 import psycopg2
 
-from funtions import database, profiles
+from funtions import chat_messages, database, profiles
 
 CHANNEL_TYPES = {0: "Text", 2: "Voice", 5: "Announcement", 13: "Stage",
                  15: "Forum", 16: "Media", 998: "Link"}
@@ -96,16 +97,17 @@ def _channels(guild, member, scope, uid):
                                            c["position"], int(c["id"])))
 
 
-def _message(row, cid, uid):
-    if str(row.get("channel_id")) != cid or not ID.fullmatch(str(row.get("id"))):
-        raise profiles.ProfileError("Unexpected message from Fluxer. Refresh the channel.")
-    author = row.get("author") or {}
-    return {
-        "id": str(row["id"]), "timestamp": row.get("timestamp"),
-        "author": author.get("global_name") or author.get("username") or "Unknown",
-        "bot": bool(author.get("bot")), "mine": str(author.get("id")) == uid,
-        "content": row.get("content") or "", "attachments": bool(row.get("attachments")),
-    }
+async def _application_owner(bot):
+    """Verify the connected application independently of the browser and bot operators."""
+    try:
+        app = await profiles.rest(bot, "GET", "/applications/@me")
+    except (profiles.ProfileError, aiohttp.ClientError, asyncio.TimeoutError):
+        return None
+    owner = app.get("owner")
+    if str(app.get("id")) != str(bot.user.id) or not isinstance(owner, dict):
+        return None
+    owner_id = str(owner.get("id"))
+    return owner_id if ID.fullmatch(owner_id) else None
 
 
 async def _save_prefix(scope, value):
@@ -131,39 +133,49 @@ async def server_request(bot, scope, action, body):
                                      or len(content) > 2000 or "\0" in content):
         raise profiles.ProfileError("Enter a message of up to 2,000 characters.")
 
-    guild, member = await asyncio.gather(
-        profiles.rest(bot, "GET", f"/guilds/{scope}"),
-        profiles.rest(bot, "GET", f"/guilds/{scope}/members/@me"),
-    )
+    # Check both live owners on every read and send. Prefix changes are independent.
+    requests = [profiles.rest(bot, "GET", f"/guilds/{scope}"),
+                profiles.rest(bot, "GET", f"/guilds/{scope}/members/@me")]
+    if action != "prefix":
+        requests.append(_application_owner(bot))
+    guild, member, *owners = await asyncio.gather(*requests)
     channels = _channels(guild, member, scope, uid)
     if action == "prefix":
         if "prefix" not in body:
             raise profiles.ProfileError("Choose a prefix or reset it.")
         return await _save_prefix(scope, body["prefix"])
+
+    server_owner = str(guild.get("owner_id"))
+    if not owners[0] or not ID.fullmatch(server_owner):
+        access = "unverified"
+    else:
+        access = "owner" if server_owner == owners[0] else "other"
     if action == "server":
+        if access != "owner":
+            for channel in channels:
+                channel.update(chat=False, read=False, send=False)
         try:
             prefix = await asyncio.wait_for(asyncio.to_thread(database.read_prefix, scope), timeout=5)
         except (psycopg2.Error, asyncio.TimeoutError):
             prefix = None  # Keep the channel browser available during a database outage.
         return {
             "name": guild["name"], "description": guild.get("description") or "",
+            "chat_access": access,
             "icon": _asset(guild.get("icon")), "banner": _asset(guild.get("banner")),
             "prefix": prefix, "default_prefix": database.DEFAULT_PREFIX, "channels": channels,
         }
 
+    if access == "unverified":
+        raise profiles.ProfileError("Could not verify chat ownership. Reload the server.")
+    if access != "owner":
+        raise profiles.ProfileError(
+            "BNaise must be the server owner to use panel chat. Administrator permission alone is insufficient."
+        )
     channel = next((c for c in channels if c["id"] == cid), None)
     if not channel or not channel["chat"]:
         raise profiles.ProfileError("This channel is unavailable. Reload the server.")
-    path = f"/channels/{cid}/messages"
     if action == "messages":
-        rows = []
-        if channel["read"]:
-            rows = await profiles.rest(bot, "GET", path + "?limit=30", expected=list)
-        return {"channel": channel, "messages": [_message(row, cid, uid) for row in reversed(rows[:30])]}
+        return await chat_messages.history(bot, scope, channel, member)
     if action != "send_message" or not channel["send"]:
         raise profiles.ProfileError("Naisey cannot send messages in this channel.")
-    sent = await profiles.rest(bot, "POST", path, {"content": content, "allowed_mentions": {}})
-    message = _message(sent, cid, uid)
-    if not message["mine"]:
-        raise profiles.ProfileError("Send unconfirmed. Check the channel before retrying.")
-    return {"channel": channel, "message": message}
+    return await chat_messages.send(bot, scope, channel, member, body)

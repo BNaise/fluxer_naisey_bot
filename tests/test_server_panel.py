@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from PIL import Image
 
-from funtions import database, profiles, profile_images
+from funtions import console_commands, database, profiles, profile_images
 
 
 def overwrite(target, *, deny=0, allow=0, member=False):
@@ -17,6 +17,8 @@ def overwrite(target, *, deny=0, allow=0, member=False):
 class ServerPanel(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.bot = SimpleNamespace(user=SimpleNamespace(id=42), get_guild=lambda gid: gid == 11)
+        self.application = {"id": "42", "owner": {"id": "12"}}
+        self.pictures, self.lookups = {}, []
         self.member = {"user": {"id": "42"}, "roles": ["31", "32"]}
         self.channel = {"id": "66", "name": "general", "type": 0, "guild_id": "11", "parent_id": "33"}
         self.category = {"id": "33", "name": "Group", "type": 4, "guild_id": "11"}
@@ -24,7 +26,7 @@ class ServerPanel(unittest.IsolatedAsyncioTestCase):
                       "roles": [{"id": "11", "permissions": str(1024 + 2048 + 65536)},
                                 {"id": "31", "permissions": "0"}, {"id": "32", "permissions": "0"}],
                       "channels": [self.category, self.channel]}
-        self.messages = [{"id": "2", "channel_id": "66", "author": {"username": "A"},
+        self.messages = [{"id": "2", "type": 0, "channel_id": "66", "author": {"username": "A"},
                           "content": "hello", "attachments": [{"url": "private"}]},
                          {"id": "1", "channel_id": "66", "content": "older"}]
         self.calls = []
@@ -32,14 +34,28 @@ class ServerPanel(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(database, "read_prefix", return_value="!"))
 
     async def rest(self, bot, method, path, payload=None, **kwargs):
+        if path == "/applications/@me":
+            if self.application is None:
+                raise profiles.ProfileError("unavailable")
+            return self.application
+        if path == "/channels/66":
+            return self.channel
         if path == "/guilds/11":
             return self.guild
         if path == "/guilds/11/members/@me":
             return self.member
+        if path.startswith("/guilds/11/members/"):
+            uid = path.split("/")[-1]
+            self.lookups.append(uid)
+            return {"user": {"id": uid}, **self.pictures[uid]}
         self.calls.append((method, path, payload))
+        if path == "/channels/66/messages/2":
+            return self.messages[0]
         if method == "GET":
             return self.messages
-        return {"id": "4", "channel_id": "66", "author": {"id": "42"}, "content": payload["content"]}
+        return {"id": "4", "channel_id": "66", "author": {"id": "42"}, "content": payload["content"],
+                "type": 19 if "message_reference" in payload else 0,
+                "message_reference": payload.get("message_reference")}
 
     async def request(self, action, **extra):
         data = {"action": action, "bot_id": "42", "scope": "11", "channel_id": "66", **extra}
@@ -94,7 +110,7 @@ class ServerPanel(unittest.IsolatedAsyncioTestCase):
         text = "Hello @everyone"
         result = await self.request("send_message", content=text, allowed_mentions={"parse": ["everyone"]})
         self.assertTrue(result["message"]["mine"])
-        self.assertEqual(self.calls, [("POST", "/channels/66/messages", {"content": text, "allowed_mentions": {}})])
+        self.assertEqual(self.calls, [("POST", "/channels/66/messages", {"content": text})])
         self.channel["permission_overwrites"] = [overwrite("11", deny=2048)]
         rows = (await self.request("messages"))["messages"]
         self.assertEqual([m["id"] for m in rows], ["1", "2"])
@@ -103,6 +119,89 @@ class ServerPanel(unittest.IsolatedAsyncioTestCase):
         self.messages[0]["channel_id"] = "77"
         with self.assertRaises(profiles.ProfileError):
             await self.request("messages")
+
+    async def test_server_and_application_owner_are_required_even_for_administrators(self):
+        self.guild["roles"][1]["permissions"] = "8"
+        self.assertEqual((await self.request("server"))["chat_access"], "owner")
+        self.guild["owner_id"] = "13"  # Guild transferred while the panel is open.
+        info = await self.request("server")
+        self.assertEqual(info["chat_access"], "other")
+        self.assertFalse(any(info["channels"][0][k] for k in ("chat", "read", "send")))
+        self.assertEqual(info["channels"][0]["name"], "general")
+        self.assertEqual(info["prefix"], "!")
+        with patch.object(database, "set_prefix") as save:
+            await self.request("prefix", prefix="!!")
+            save.assert_called_once_with("11", "!!")
+        for action in ("messages", "send_message"):
+            with self.assertRaises(profiles.ProfileError):
+                await self.request(action, content="no", owner_id="13", chat_access="owner")
+        self.guild["owner_id"] = "12"
+        for app in ({"id": "42", "owner": {"id": "13"}}, {"id": "43", "owner": {"id": "12"}},
+                    {"id": "42"}, {"id": "42", "owner": {}}, None):
+            self.application = app
+            with self.assertRaises(profiles.ProfileError):
+                await self.request("send_message", content="test", reply_to="2")
+            with self.assertRaises(profiles.ProfileError):
+                await self.request("messages")
+        self.assertEqual((await self.request("server"))["chat_access"], "unverified")
+        self.assertFalse(self.calls)
+
+    async def test_console_obeys_same_restrictions(self):
+        with patch.dict(self.guild, owner_id="13"), self.assertRaises(profiles.ProfileError):
+            await console_commands.execute(self.bot, "send", "66 blocked", None)
+        with patch.dict(self.channel, guild_id=None), self.assertRaises(ValueError):
+            await console_commands.execute(self.bot, "send", "66 blocked", None)
+        self.assertFalse(self.calls)
+        await console_commands.execute(self.bot, "send", "66 hi", None)
+        self.assertEqual(self.calls, [("POST", "/channels/66/messages", {"content": "hi"})])
+
+    async def test_replies_validate_channel_and_type_and_leave_notifications_on(self):
+        for bad in (None, "../77", "0", 2, {}, ""):
+            with self.assertRaises(profiles.ProfileError):
+                await self.request("send_message", content="no", reply_to=bad)
+        with patch.dict(self.channel, permission_overwrites=[overwrite("11", deny=65536)]):
+            with self.assertRaises(profiles.ProfileError):
+                await self.request("send_message", content="no", reply_to="2")
+        self.assertFalse(self.calls)
+        for invalid in ({"channel_id": "77"}, {"guild_id": "33"}, {"type": 7}, {"id": "3"}):
+            with patch.dict(self.messages[0], invalid), self.assertRaises(profiles.ProfileError):
+                await self.request("send_message", content="no", reply_to="2")
+        self.assertFalse(any(method == "POST" for method, *_ in self.calls))
+        response = await self.request("send_message", content="<@17> hi", reply_to="2",
+                                      message_reference={"channel_id": "99"}, allowed_mentions={})
+        self.assertEqual(self.calls[-1], ("POST", "/channels/66/messages", {
+            "content": "<@17> hi",
+            "message_reference": {"channel_id": "66", "guild_id": "11", "message_id": "2"}}))
+        self.assertEqual(response["message"]["reply"], {"id": "2", "author": "A", "content": "hello"})
+
+    async def test_reply_previews_do_not_cross_channels(self):
+        row = self.messages[0]
+        row.update(type=19, message_reference={"message_id": "1", "channel_id": "66"},
+                   referenced_message={"id": "1", "channel_id": "77", "content": "private"})
+        result = await self.request("messages")
+        self.assertNotIn("private", str(result))
+        self.assertEqual(result["messages"][-1]["reply"], {"id": "1"})
+        row["referenced_message"]["channel_id"] = "66"
+        self.assertEqual((await self.request("messages"))["messages"][-1]["reply"]["content"], "private")
+        row["referenced_message"] = None
+        self.assertEqual((await self.request("messages"))["messages"][-1]["reply"], {"id": "1"})
+
+    async def test_avatar_cache_is_scoped_and_respects_unset_flag(self):
+        self.messages[0]["author"].update(id="17", avatar="global_avatar")
+        self.messages[1].update(author={"id": "19", "avatar": "../bad/path"})
+        self.pictures = {"17": {"avatar": "a_guild"}, "19": {"avatar": "../private"}}
+        for _ in range(2):
+            older, newer = (await self.request("messages"))["messages"]
+            self.assertEqual(newer["avatar"], "global_avatar")
+            self.assertEqual(newer["guild_avatar"], "a_guild")
+            self.assertIsNone(older["avatar"])
+            self.assertIsNone(older["guild_avatar"])
+        self.assertEqual(self.lookups, ["17", "19"])
+        self.bot._naisey_chat_avatars = {("99", "17"): (1e12, ("wrong_server", False))}
+        self.pictures["17"] = {"profile_flags": 1}
+        message = (await self.request("messages"))["messages"][-1]
+        self.assertIsNone(message["avatar"])
+        self.assertIsNone(message["guild_avatar"])
 
     async def test_prefix_is_scoped_and_validated(self):
         with patch.object(database, "set_prefix") as save:
