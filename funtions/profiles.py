@@ -61,7 +61,7 @@ def validate(scope, changes):
             check_image(changes[field])
 
 
-async def rest(bot, method, path, payload=None):
+async def rest(bot, method, path, payload=None, *, expected=dict):
     headers = {"Authorization": "Bot " + bot._http.token, "User-Agent": "NaiseyProfiles/1.0"}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as http:
         async with http.request(method, API + path, headers=headers, json=payload,
@@ -71,13 +71,53 @@ async def rest(bot, method, path, payload=None):
             try:
                 body = await response.json(content_type=None)
             except (UnicodeError, ValueError):
-                body = {}
-            if response.status != 200 or not isinstance(body, dict):
+                body = None
+            if response.status != 200 or not isinstance(body, expected):
                 code = body.get("code") if isinstance(body, dict) else None
                 if not isinstance(code, str) or not re.fullmatch(r"[A-Z_0-9]{1,70}", code):
                     code = "HTTP " + str(response.status)
                 raise ProfileError(f"Fluxer rejected this request ({code}). Reload to check your profile.")
             return body
+
+
+async def server_list(bot):
+    # READY often has properties.name, which fluxer.py 0.4.2 doesn't unpack.
+    # Fetch names in pages and keep edits restricted to the Gateway membership list.
+    previous = getattr(bot, "_naisey_server_names", {})
+    names = {str(g.id): previous.get(str(g.id)) or g.name for g in bot.guilds}
+
+    async def refresh():
+        after = 0
+        remaining = set(names)
+        while remaining:
+            path = "/users/@me/guilds?limit=200"
+            if after:
+                path += f"&after={after}"
+            page = await rest(bot, "GET", path, expected=list)
+            last = after
+            for guild in page:
+                if not isinstance(guild, dict):
+                    continue
+                key = str(guild.get("id"))
+                if not re.fullmatch(r"[1-9][0-9]{0,19}", key):
+                    continue
+                last = max(last, int(key))
+                title = guild.get("name")
+                if key in remaining and isinstance(title, str) and title.strip():
+                    names[key] = title
+                    remaining.remove(key)
+            if len(page) < 200 or last <= after:
+                break
+            after = last
+
+    try:
+        await asyncio.wait_for(refresh(), timeout=8)
+    except (ProfileError, aiohttp.ClientError, asyncio.TimeoutError):
+        # A temporary API failure shouldn't disable the profile editor.
+        pass
+    bot._naisey_server_names = names
+    rows = [{"id": key, "name": name or key} for key, name in names.items()]
+    return sorted(rows, key=lambda row: (row["name"].casefold(), row["id"]))
 
 
 async def read_profile(bot, scope):
@@ -133,8 +173,7 @@ async def dispatch(bot, body):
     action, scope = body.get("action"), body.get("scope")
     uid = str(bot.user.id)
     if action == "list":
-        guilds = [{"id": str(g.id), "name": g.name or str(g.id)} for g in bot.guilds]
-        return {"bot_id": uid, "guilds": sorted(guilds, key=lambda item: item["name"].casefold())}
+        return {"bot_id": uid, "guilds": await server_list(bot)}
     if body.get("bot_id") != uid:
         raise ProfileError("The connected bot changed. Reload this page.")
     if not isinstance(scope, str) or (scope != "global" and (
