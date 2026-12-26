@@ -1,6 +1,6 @@
 # Naisey privacy policy
 
-Updated 26 December 2026
+Updated 27 December 2026
 
 This policy covers the Naisey bot run by BNaise (B_Naise#1433) on Fluxer. If someone else hosts a copy, ask that operator how they handle data.
 
@@ -16,17 +16,11 @@ If you’re the owner or have the Administrator permission, Naisey sends the req
 
 The owner or an administrator can replace a field or restore the global default with `!nickname reset`, `!bio reset`, `!avatar reset` or `!banner reset`. Use your server’s prefix if it differs. Resetting a field does not delete the original message or attachment. Fluxer handles those separately under its [privacy policy](https://fluxer.com/privacy).
 
-## Server controls and chat
+## Server controls
 
-Naisey’s panel administrators can view your server’s name, icon, banner, description and the channels available to the bot. They can also change the server’s command prefix.
+Naisey’s panel administrators can view your server’s name, icon, banner and description. The channel list shows the names, IDs, categories and types of channels visible to Naisey. Administrators can also change the server’s command prefix.
 
-**Panel chat works only in servers that BNaise, Naisey’s developer, personally owns.** If someone else owns your server, the panel cannot read messages, send messages or reply there, even if BNaise has Administrator permission.
-
-Before each read or send, Naisey compares the server owner’s Fluxer ID with the owner ID of the Naisey application. Chat stays off if either ID is missing or the IDs differ. The same restriction applies to the panel console’s send command. The panel excludes direct messages and age-restricted spaces.
-
-When the panel administrator opens a permitted channel, it can display up to 30 recent messages and refresh them while chat is open. It uses message and user IDs to show names, avatars, text, reply previews, mentions, timestamps and whether a message has attachments. The chat feature does not save a transcript or add message text to the console log.
-
-The administrator can send messages and replies as Naisey where the bot has permission. These appear under Naisey’s account. Fluxer stores them like other channel messages and can notify people about replies and mentions.
+The channel list does not load message history. Panel administrators can use the console’s `send` command to post as Naisey only in servers that BNaise personally owns. Before each send, Naisey checks the server owner against the application owner and verifies its channel permissions. The console excludes direct messages and age-restricted spaces. Fluxer stores sent messages and may notify people who are mentioned.
 
 ## What Naisey keeps
 
@@ -36,10 +30,9 @@ The administrator can send messages and replies as Naisey where the bot has perm
 | Hug records | To recognise a returned hug. A record contains a server ID or DM channel ID, both users’ IDs and a timestamp. A returned hug clears the matching record. A new hug can replace the previous record for that recipient. Records stop counting after one day and are deleted the next time a hug record is written. |
 | Bot ID, global status text and presence | To restore Naisey’s status after a restart. A new setting replaces the previous value. |
 | Server IDs, names and icon references | To display the server picker in the admin panel. Naisey refreshes this in-memory cache when the list loads and clears it on restart. |
-| Server and author IDs, server avatar references and avatar visibility settings | To show chat avatars. Naisey keeps up to 256 entries in memory. Entries expire after at most two minutes and are removed on the next chat history refresh or restart. |
 | Operational logs | To diagnose errors. The bot and panel each buffer up to 500 recent log entries in memory. Hosting services may retain separate logs. |
 
-Naisey’s database does not keep a chat transcript. The bot and panel use hosting and database services to operate. Naisey does not sell your data.
+The bot and panel use hosting and database services to operate. Naisey does not sell your data.
 
 ## Questions and deletion requests
 

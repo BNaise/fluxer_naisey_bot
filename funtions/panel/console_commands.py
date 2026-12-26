@@ -1,9 +1,8 @@
 """Explicit bot commands only; no shell execution or arbitrary Python."""
 import asyncio
 import json
-import re
 
-from funtions import profiles
+from funtions import profiles, server_info
 
 
 async def execute(bot, action, args, latency):
@@ -23,17 +22,10 @@ async def execute(bot, action, args, latency):
         return warning or f'Presence sent ({status}).'
     if action == 'send':
         parts = args.split(maxsplit=1)
-        if len(parts) != 2 or not re.fullmatch(r"[1-9][0-9]{0,19}", parts[0]) or len(parts[1]) > 2000:
+        if len(parts) != 2:
             raise ValueError('Use send <channel_id> <message> (max 2000 characters)')
         channel_id, text = parts
-        # Resolve the server from Fluxer, then use the same checks as the chat tab.
-        channel = await profiles.rest(bot, "GET", f"/channels/{channel_id}")
-        if str(channel.get("id")) != channel_id or not channel.get("guild_id"):
-            raise ValueError("Choose a server channel.")
-        await profiles.dispatch(bot, {
-            "action": "send_message", "scope": str(channel["guild_id"]),
-            "bot_id": str(bot.user.id), "channel_id": channel_id, "content": text,
-        })
+        await server_info.send_from_console(bot, channel_id, text)
         return f'Message sent to channel {channel_id}.'
     raise ValueError('Unknown command')
 

@@ -147,7 +147,7 @@ async def read_profile(bot, scope):
     user, profile = data["user"], data["user_profile"]
     if str(user["id"]) != uid or data.get("profile_limited"):
         raise ProfileError("Fluxer did not return Naisey's full profile.")
-    # Chat commands can run before the panel has initialized presence storage.
+    # Server profile commands can run before the panel has initialized presence storage.
     motd = getattr(bot, "naisey_motd", None)
     text, status = motd.current() if motd else (None, "online")
     base = {"name": user.get("global_name") or user["username"],
@@ -205,7 +205,7 @@ async def dispatch(bot, body):
     if not isinstance(scope, str) or (scope != "global" and (
             not re.fullmatch(r"[1-9][0-9]{0,19}", scope) or not bot.get_guild(int(scope)))):
         raise ProfileError("Select a server Naisey belongs to.")
-    if scope != "global" and action in ("server", "prefix", "messages", "send_message"):
+    if scope != "global" and action in ("server", "prefix"):
         from funtions.server_info import server_request
         return await server_request(bot, scope, action, body)
     if action in ("profile_image", "crop_animation"):
