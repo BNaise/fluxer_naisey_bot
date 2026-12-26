@@ -82,13 +82,18 @@ async def rest(bot, method, path, payload=None, *, expected=dict):
 
 async def server_list(bot):
     # READY often has properties.name, which fluxer.py 0.4.2 doesn't unpack.
-    # Fetch names in pages and keep edits restricted to the Gateway membership list.
-    previous = getattr(bot, "_naisey_server_names", {})
-    names = {str(g.id): previous.get(str(g.id)) or g.name for g in bot.guilds}
+    # Keep only the current Gateway memberships and their last known profile details.
+    previous = getattr(bot, "_naisey_servers", {})
+    servers = {}
+    for guild in bot.guilds:
+        key = str(guild.id)
+        servers[key] = previous[key].copy() if key in previous else {
+            "id": key, "name": guild.name or key, "icon": getattr(guild, "icon", None)
+        }
 
     async def refresh():
         after = 0
-        remaining = set(names)
+        remaining = set(servers)
         while remaining:
             path = "/users/@me/guilds?limit=200"
             if after:
@@ -102,10 +107,15 @@ async def server_list(bot):
                 if not re.fullmatch(r"[1-9][0-9]{0,19}", key):
                     continue
                 last = max(last, int(key))
+                if key not in remaining:
+                    continue
                 title = guild.get("name")
-                if key in remaining and isinstance(title, str) and title.strip():
-                    names[key] = title
-                    remaining.remove(key)
+                if isinstance(title, str) and title.strip():
+                    servers[key]["name"] = title
+                if "icon" in guild:
+                    # A null icon means the server removed its previous image.
+                    servers[key]["icon"] = guild["icon"]
+                remaining.remove(key)
             if len(page) < 200 or last <= after:
                 break
             after = last
@@ -115,9 +125,12 @@ async def server_list(bot):
     except (ProfileError, aiohttp.ClientError, asyncio.TimeoutError):
         # A temporary API failure shouldn't disable the profile editor.
         pass
-    bot._naisey_server_names = names
-    rows = [{"id": key, "name": name or key} for key, name in names.items()]
-    return sorted(rows, key=lambda row: (row["name"].casefold(), row["id"]))
+    for row in servers.values():
+        icon = row["icon"]
+        if not isinstance(icon, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", icon):
+            row["icon"] = None
+    bot._naisey_servers = servers
+    return sorted(servers.values(), key=lambda row: (row["name"].casefold(), row["id"]))
 
 
 async def read_profile(bot, scope):
