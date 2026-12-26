@@ -1,0 +1,185 @@
+"""Only the connected bot's own global view and server memberships."""
+import asyncio
+import base64
+import binascii
+import json
+import re
+import warnings
+from io import BytesIO
+
+import aiohttp
+from PIL import Image
+
+from funtions.motd import STATES
+
+API = "https://fluxer.com/api/v1"
+MAX_FILE = 10 * 1024 * 1024
+IMAGES = {"avatar": 1, "banner": 2}
+
+
+class ProfileError(Exception):
+    pass
+
+
+def check_image(value):
+    if not isinstance(value, str):
+        raise ProfileError("Choose an image file.")
+    prefix, _, encoded = value.partition(",")
+    formats = {"data:image/" + kind + ";base64": kind.upper()
+               for kind in ("jpeg", "png", "webp", "gif")}
+    if prefix not in formats or len(encoded) > 4 * ((MAX_FILE + 2) // 3):
+        raise ProfileError("Use a PNG, JPEG, GIF or WebP up to 10 MiB.")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > MAX_FILE:
+            raise ValueError()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw), formats=[formats[prefix]]) as picture:
+                picture.verify()
+    except (binascii.Error, ValueError, OSError, SyntaxError, Image.DecompressionBombError,
+            Image.DecompressionBombWarning):
+        raise ProfileError("Invalid or oversized image. Choose another file.") from None
+
+
+def validate(scope, changes):
+    allowed = {"motd", "status"} if scope == "global" else {"avatar", "banner", "bio"}
+    if not isinstance(changes, dict) or not changes or changes.keys() - allowed:
+        if scope == "global":
+            raise ProfileError("Use the owner helper for global images and bio.")
+        raise ProfileError("Only the avatar, banner and bio can be changed for a server.")
+    if "status" in changes and changes["status"] not in STATES:
+        raise ProfileError("Unknown presence.")
+    for field, limit in (("bio", 320), ("motd", 128)):
+        value = changes.get(field)
+        if value is not None:
+            if not isinstance(value, str) or len(value) > limit or "\0" in value:
+                raise ProfileError(f"Use at most {limit} characters for {field}.")
+            changes[field] = value.strip() or None
+    for field in IMAGES:
+        if changes.get(field) is not None:
+            check_image(changes[field])
+
+
+async def rest(bot, method, path, payload=None):
+    headers = {"Authorization": "Bot " + bot._http.token, "User-Agent": "NaiseyProfiles/1.0"}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as http:
+        async with http.request(method, API + path, headers=headers, json=payload,
+                                allow_redirects=False) as response:
+            if response.status == 429:
+                raise ProfileError("Fluxer rate limit reached. Wait before trying again.")
+            try:
+                body = await response.json(content_type=None)
+            except (UnicodeError, ValueError):
+                body = {}
+            if response.status != 200 or not isinstance(body, dict):
+                code = body.get("code") if isinstance(body, dict) else None
+                if not isinstance(code, str) or not re.fullmatch(r"[A-Z_0-9]{1,70}", code):
+                    code = "HTTP " + str(response.status)
+                raise ProfileError(f"Fluxer rejected this request ({code}). Reload to check your profile.")
+            return body
+
+
+async def read_profile(bot, scope):
+    uid = str(bot.user.id)
+    query = "" if scope == "global" else "?guild_id=" + scope
+    data = await rest(bot, "GET", f"/users/{uid}/profile" + query)
+    user, profile = data["user"], data["user_profile"]
+    if str(user["id"]) != uid or data.get("profile_limited"):
+        raise ProfileError("Fluxer did not return Naisey's full profile.")
+    motd = bot.naisey_motd
+    text, status = motd.current()
+    base = {"avatar": user.get("avatar"), "banner": profile.get("banner"),
+            "bio": profile.get("bio"), "motd": text, "status": status}
+    result = {"bot_id": uid, "scope": scope, "name": user.get("global_name") or user["username"],
+              "username": user["username"], "global": base, "values": base, "flags": 0,
+              "motd_available": motd.available}
+    if scope != "global":
+        member = data.get("guild_member")
+        if not member:
+            raise ProfileError("Fluxer did not return this membership. Refresh the server list.")
+        guild = data.get("guild_member_profile") or {}
+        result.update(name=member.get("nick") or result["name"],
+                      flags=int(member.get("profile_flags") or 0),
+                      values={"avatar": member.get("avatar"),
+                              "banner": guild.get("banner", member.get("banner")),
+                              "bio": guild.get("bio")})
+    return result
+
+
+def check_saved(before, after, patch):
+    changed = []
+    for key, requested in patch.items():
+        actual = after["values"][key]
+        if key in IMAGES:
+            if after["flags"] & IMAGES[key]:
+                changed.append(key)
+            elif requested is not None:
+                if not actual or actual == before["values"][key]:
+                    changed.append(key)
+            elif actual is not None:
+                changed.append(key)
+        elif requested != actual:
+            changed.append(key)
+    if changed:
+        return ("Fluxer did not confirm changes to " + ", ".join(changed) +
+                ". The preview shows the returned profile. Check server profile availability.")
+    return None
+
+
+async def dispatch(bot, body):
+    if not isinstance(body, dict):
+        raise ProfileError("Invalid profile request.")
+    action, scope = body.get("action"), body.get("scope")
+    uid = str(bot.user.id)
+    if action == "list":
+        guilds = [{"id": str(g.id), "name": g.name or str(g.id)} for g in bot.guilds]
+        return {"bot_id": uid, "guilds": sorted(guilds, key=lambda item: item["name"].casefold())}
+    if body.get("bot_id") != uid:
+        raise ProfileError("The connected bot changed. Reload this page.")
+    if not isinstance(scope, str) or (scope != "global" and (
+            not re.fullmatch(r"[1-9][0-9]{0,19}", scope) or not bot.get_guild(int(scope)))):
+        raise ProfileError("Select a server Naisey belongs to.")
+    if action == "get":
+        if scope == "global" and not bot.naisey_motd.available:
+            await bot.naisey_motd.restore()
+        return await read_profile(bot, scope)
+    if action != "save":
+        raise ProfileError("Unknown profile request.")
+    changes = body.get("changes")
+    validate(scope, changes)
+    native = {k: v for k, v in changes.items() if k in ("avatar", "banner", "bio")}
+    warnings_out = []
+    if native:
+        before = await read_profile(bot, scope)
+        patch = native.copy()
+        flags = before["flags"]
+        for field, bit in IMAGES.items():
+            if field in native:
+                flags &= ~bit
+        if flags != before["flags"]:
+            patch["profile_flags"] = flags
+        await rest(bot, "PATCH", f"/guilds/{scope}/members/@me", patch)
+    if scope == "global":
+        try:
+            warnings_out.append(await bot.naisey_motd.save(changes))
+        except Exception:
+            warnings_out.append("MOTD storage failed. Check the bot's PostgreSQL connection and try again.")
+    result = await read_profile(bot, scope)
+    if native:
+        warnings_out.append(check_saved(before, result, native))
+    result["warning"] = " ".join(filter(None, warnings_out))
+    return result
+
+
+async def handle_profile(ws, bot, data):
+    ident = data.get("id")
+    if not isinstance(ident, str) or not re.fullmatch(r"[0-9a-f]{32}", ident):
+        return
+    try:
+        result = await asyncio.wait_for(dispatch(bot, data.get("body")), timeout=36)
+    except ProfileError as exc:
+        result = {"error": str(exc)}
+    except Exception as exc:
+        result = {"error": f"Profile request failed ({type(exc).__name__}). Reload before retrying."}
+    await ws.send(json.dumps({"type": "profile_result", "id": ident, "result": result}))

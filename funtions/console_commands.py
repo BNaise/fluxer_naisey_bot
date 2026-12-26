@@ -3,6 +3,8 @@ import asyncio
 import json
 import os
 
+from funtions.profiles import handle_profile
+
 
 async def execute(bot, action, args, latency):
     if action == 'ping':
@@ -17,8 +19,8 @@ async def execute(bot, action, args, latency):
         activity = parts[1] if len(parts) == 2 else None
         if activity and len(activity) > 128:
             raise ValueError('Status text must be at most 128 characters')
-        await bot.change_presence(status=status, activity=activity)
-        return f'Presence set to {status}.'
+        warning = await bot.naisey_motd.save({'motd': activity, 'status': status})
+        return warning or f'Presence sent ({status}).'
     if action == 'send':
         parts = args.split(maxsplit=1)
         if len(parts) != 2 or not parts[0].isascii() or not parts[0].isdigit() or len(parts[1]) > 2000:
@@ -31,7 +33,7 @@ async def execute(bot, action, args, latency):
 
 
 async def receive_console(ws, bot, latency):
-    # Called once per heartbeat iteration, replacing the one-second sleep.
+    # This is the only reader for the agent socket.
     try:
         raw = await asyncio.wait_for(ws.recv(), 1)
     except TimeoutError:
@@ -40,7 +42,12 @@ async def receive_console(ws, bot, latency):
         data = json.loads(raw)
     except (ValueError, TypeError):
         return
-    if not isinstance(data, dict) or data.get('type') != 'console_command':
+    if not isinstance(data, dict):
+        return
+    if data.get('type') == 'profile_request':
+        await handle_profile(ws, bot, data)
+        return
+    if data.get('type') != 'console_command':
         return
     ident, action, args = (data.get(k) for k in ('id', 'action', 'args'))
     if not all(isinstance(x, str) for x in (ident, action, args)) or len(args) > 2100:
