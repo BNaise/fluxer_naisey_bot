@@ -18,9 +18,10 @@ from funtions.startup import install_startup
 load_dotenv()
 debug = os.getenv("DEBUG") == "True"
 bot = fluxer.Bot(
-    command_prefix="!" if debug else database.get_bot_prefix,
-    intents=fluxer.Intents.all(),
-)
+        command_prefix=database.get_bot_prefix,
+        intents=fluxer.Intents.all(),
+        api_url=os.getenv("API_URL"),  # unset = official instance
+    )
 install_startup(bot)
 
 # ---------------- Commands ----------------
