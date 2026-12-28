@@ -35,7 +35,7 @@ async def _can_edit(bot, scope, author_id):
     return False
 
 
-async def _image(attachment):
+async def download_image(attachment):
     """Read a signed Fluxer attachment without sending any bot credentials."""
     if not 0 < attachment.size <= profiles.MAX_FILE:
         raise profiles.ProfileError("Attach one image up to 10 MiB.")
@@ -59,7 +59,6 @@ async def _image(attachment):
                 if len(data) + len(chunk) > profiles.MAX_FILE:
                     raise profiles.ProfileError("Choose an image up to 10 MiB.")
                 data.extend(chunk)
-            # The shared profile validator checks the actual bytes with Pillow.
             mime = response.content_type
             if mime == "application/octet-stream":
                 mime = attachment.content_type
@@ -67,6 +66,11 @@ async def _image(attachment):
                     mime = mimetypes.guess_type(attachment.filename)[0]
     if mime not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
         raise profiles.ProfileError("Attach a PNG, JPEG, WebP or GIF image.")
+    return mime, data
+
+
+async def _image(attachment):
+    mime, data = await download_image(attachment)
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
 
 

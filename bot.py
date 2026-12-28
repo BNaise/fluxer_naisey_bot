@@ -114,7 +114,7 @@ async def help(ctx):
         (f"{prefix}bio <text>", "Set my bio here (owner or admin)"),
         (f"{prefix}avatar set", "Attach one image for my server avatar (owner or admin)"),
         (f"{prefix}banner set", "Attach one image for my server banner (owner or admin)"),
-        (f"{prefix}laser <user>", "Fire a laser from your avatar at theirs"),
+        (f"{prefix}laser [user]", "Laser a mentioned user or one attached image"),
         (f"{prefix}pet [user/image...] [speed=40]", "Pet up to 10 users/images — separate gifs. Lower speed number = faster pet"),
         (f"{prefix}petmix [user/image...] [speed=40]", "Same as pet, but one combined gif"),
         (f"{prefix}flowery [name/list/grep <text>]", "Flowery voice clips"),
@@ -193,8 +193,10 @@ async def cheekkiss(ctx, *, who: str = None):
 @bot.command()
 async def laser(ctx):
     status = await ctx.reply("uploading...")
-    await send_laser(ctx)
-    await status.delete()
+    try:
+        await send_laser(ctx)
+    finally:
+        await status.delete()
 
 
 @bot.command()
