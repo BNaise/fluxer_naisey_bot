@@ -131,4 +131,7 @@ async def send_laser(ctx):
             gif = await asyncio.to_thread(make_laser, source, target)
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError, Image.DecompressionBombError):
             return await ctx.reply("I couldn't make the laser GIF. Try again in a moment.")
-        await ctx.reply(file=fluxer.File(gif, filename="laser.gif"))
+        await ctx.reply(
+            content=f"{ctx.mentions[0].mention} got lasered by {ctx.author.mention}",
+            file=fluxer.File(gif, filename="laser.gif"),
+        )
