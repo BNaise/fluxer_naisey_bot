@@ -38,6 +38,19 @@ Upload a PNG, JPEG, WebP or GIF up to 10 MiB with the command. Image links are n
 
 Naisey needs **Change Nickname** for nickname edits. Some profile features depend on [Fluxer’s server profile limits](https://docs.fluxer.com/http-api/guild-members/#modify-current-guild-member).
 
+## Customising `!laser @user`
+
+Replace either file below in the running bot's folder. Naisey reads the files on each command.
+
+| File | What to draw |
+| --- | --- |
+| `files/images/laser_background.png` | The static scene behind both avatars |
+| `files/images/gifs/laser_beam.gif` | The charge and beam on a transparent canvas, without avatars |
+
+Use a **256 × 112** canvas for both layers. Other sizes stretch to fit. The avatars are 64 pixels across, centred at (47, 56) and (197, 56). The default beam starts at (83, 56).
+
+The beam GIF plays once using its frame delays. For GIFs with three or more frames, the last two frames overlap the start of the separate `files/images/gifs/laser_explosion.gif`. Use 100 ms each for those two frames to match the original blast.
+
 ## Deploying
 
 Naisey uses PostgreSQL for persistent settings. The management panel is optional.
