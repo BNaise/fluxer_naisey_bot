@@ -20,7 +20,7 @@ The owner or an administrator can replace a field or restore the global default 
 
 Naisey’s panel administrators can view your server’s name, icon, banner and description. The channel list shows the names, IDs, categories and types of channels visible to Naisey. Administrators can also change the server’s command prefix.
 
-The channel list does not load message history. Panel administrators can use the console’s `send` command to post as Naisey only in servers that BNaise personally owns. Before each send, Naisey checks the server owner against the application owner and verifies its channel permissions. The console excludes direct messages and age-restricted spaces. Fluxer stores sent messages and may notify people who are mentioned.
+The channel list does not load message history. Panel administrators can use the console’s `send` command to post as Naisey in any server where Naisey can view the channel and send messages. Naisey checks those permissions before each send. The console excludes direct messages and age-restricted spaces. Fluxer stores sent messages and may notify people who are mentioned.
 
 ## What Naisey keeps
 

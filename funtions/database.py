@@ -123,6 +123,3 @@ def record_hug(server_id, hugger_id, target_id):
         """, (server_id, target_id, hugger_id))
 
     return False
-
-def init_db_start():
-    init_db()

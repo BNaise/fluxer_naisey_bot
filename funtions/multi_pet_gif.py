@@ -1,34 +1,15 @@
-from petpetgif_fix import petpet
-from PIL import Image
-import io
 import math
-from itertools import chain
-from petpetgif_fix import saveGif
 
-class PaletteChain:
-    @staticmethod
-    def from_iterable(colors):
-        return bytes(chain.from_iterable(colors))
+from PIL import Image
 
-saveGif.chain = PaletteChain
+from funtions.pet_gif import pet_frames, save_frames
+
 
 def make_multi_pet_gif(avatar_byte_list, dest, speed_ms=20):
-    individual_frames = []
-    for avatar_bytes in avatar_byte_list:
-        temp = io.BytesIO()
-        petpet.make(avatar_bytes, temp)
-        temp.seek(0)
-
-        img = Image.open(temp)
-        frames = []
-        try:
-            while True:
-                frames.append(img.copy().convert("RGBA"))
-                img.seek(img.tell() + 1)
-        except EOFError:
-            pass
-        individual_frames.append(frames)
-
+    individual_frames = [
+        [frame.convert("RGBA") for frame in pet_frames(avatar)]
+        for avatar in avatar_byte_list
+    ]
     frame_count = min(len(f) for f in individual_frames)
 
     cols = 3
@@ -55,9 +36,4 @@ def make_multi_pet_gif(avatar_byte_list, dest, speed_ms=20):
 
         combined_frames.append(canvas)
 
-    combined_frames[0].save(
-        dest, format="GIF", save_all=True,
-        append_images=combined_frames[1:],
-        duration=speed_ms, loop=0,
-        disposal=2,
-    )
+    save_frames(combined_frames, dest, speed_ms)

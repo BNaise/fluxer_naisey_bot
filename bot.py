@@ -557,5 +557,5 @@ async def coinflip(ctx):
     await ctx.reply("The coin has landed on: " + choice)
 
 if __name__ == "__main__":
-    database.init_db_start()
+    database.init_db()
     bot.run(os.getenv("TOKEN2" if debug else "TOKEN"))

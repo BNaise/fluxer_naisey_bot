@@ -2,6 +2,5 @@ python-dotenv
 fluxer.py
 pet-pet-gif-fix
 aiohttp
-flask
 pillow==13.0.0
 psycopg2-binary

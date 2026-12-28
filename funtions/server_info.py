@@ -3,7 +3,6 @@ import asyncio
 from datetime import datetime, timezone
 import re
 
-import aiohttp
 from fluxer import Permissions
 import psycopg2
 
@@ -92,19 +91,6 @@ def _channels(guild, member, scope, uid):
                                            c["position"], int(c["id"])))
 
 
-async def _application_owner(bot):
-    """Verify the connected application independently of the browser and bot operators."""
-    try:
-        app = await profiles.rest(bot, "GET", "/applications/@me")
-    except (profiles.ProfileError, aiohttp.ClientError, asyncio.TimeoutError):
-        return None
-    owner = app.get("owner")
-    if str(app.get("id")) != str(bot.user.id) or not isinstance(owner, dict):
-        return None
-    owner_id = str(owner.get("id"))
-    return owner_id if ID.fullmatch(owner_id) else None
-
-
 async def _save_prefix(scope, value):
     if value is None:
         value = database.DEFAULT_PREFIX
@@ -126,7 +112,7 @@ async def _guild_and_member(bot, scope):
 
 
 async def send_from_console(bot, channel_id, text):
-    """The console can post plain text only in servers owned by Naisey’s owner."""
+    """Post plain text after checking Naisey’s current channel permissions."""
     if not ID.fullmatch(channel_id) or not text.strip() or len(text) > 2000 or "\0" in text:
         raise ValueError("Use send <channel_id> <message> (max 2000 characters)")
     channel = await profiles.rest(bot, "GET", f"/channels/{channel_id}")
@@ -134,10 +120,7 @@ async def send_from_console(bot, channel_id, text):
     if str(channel.get("id")) != channel_id or not ID.fullmatch(scope) or not bot.get_guild(int(scope)):
         raise ValueError("Choose a server channel.")
 
-    (guild, member), owner = await asyncio.gather(_guild_and_member(bot, scope), _application_owner(bot))
-    # if not owner or str(guild.get("owner_id")) != owner:
-    #     raise profiles.ProfileError("BNaise must be the verified server owner to send messages.")
-
+    guild, member = await _guild_and_member(bot, scope)
     uid = str(bot.user.id)
     until = member.get("communication_disabled_until")
     if until and datetime.fromisoformat(until.replace("Z", "+00:00")) > datetime.now(timezone.utc):

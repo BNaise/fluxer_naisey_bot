@@ -1,4 +1,3 @@
-import os
 import re
 
 # "@everyone" or "@here" detection
