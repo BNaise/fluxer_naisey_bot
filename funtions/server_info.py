@@ -135,8 +135,8 @@ async def send_from_console(bot, channel_id, text):
         raise ValueError("Choose a server channel.")
 
     (guild, member), owner = await asyncio.gather(_guild_and_member(bot, scope), _application_owner(bot))
-    if not owner or str(guild.get("owner_id")) != owner:
-        raise profiles.ProfileError("BNaise must be the verified server owner to send messages.")
+    # if not owner or str(guild.get("owner_id")) != owner:
+    #     raise profiles.ProfileError("BNaise must be the verified server owner to send messages.")
 
     uid = str(bot.user.id)
     until = member.get("communication_disabled_until")
