@@ -18,9 +18,9 @@ The owner or an administrator can replace a field or restore the global default 
 
 ## Server controls
 
-Naisey’s panel administrators can view your server’s name, icon, banner and description. The channel list shows the names, IDs, categories and types of channels visible to Naisey. Administrators can also change the server’s command prefix.
+Naisey’s panel administrators can view your server’s name, icon, banner and description. Administrators can also change the server’s command prefix.
 
-The channel list does not load message history. Panel administrators can use the console’s `send` command to post as Naisey in any server where Naisey can view the channel and send messages. Naisey checks those permissions before each send. The console excludes direct messages and age-restricted spaces. Fluxer stores sent messages and may notify people who are mentioned.
+The panel does not list channels or load message history. Panel administrators can enter a channel ID in the console’s `send` command to post as Naisey where the bot can view the channel and send messages. Naisey checks those permissions before each send. The console excludes direct messages and age-restricted spaces. Fluxer stores sent messages and may notify people who are mentioned.
 
 ## What Naisey keeps
 

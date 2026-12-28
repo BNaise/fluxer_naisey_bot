@@ -8,8 +8,6 @@ import psycopg2
 
 from funtions import database, profiles
 
-CHANNEL_TYPES = {0: "Text", 2: "Voice", 5: "Announcement", 13: "Stage",
-                 15: "Forum", 16: "Media", 998: "Link"}
 SEND_TYPES = {0, 2, 5, 13}
 ID = re.compile(r"[1-9][0-9]{0,19}")
 ASSET = re.compile(r"[a-zA-Z0-9_-]{1,128}")
@@ -47,7 +45,7 @@ def _permissions(channel, base, scope, uid, roles):
     return base
 
 
-def _visible_channels(guild, member, scope, uid):
+def _server_access(guild, member, scope, uid):
     if (str(guild.get("id")) != scope or guild.get("visiting")
             or str(member["user"]["id"]) != uid or not isinstance(member.get("roles"), list)):
         raise profiles.ProfileError(ACCESS_ERROR)
@@ -62,33 +60,26 @@ def _visible_channels(guild, member, scope, uid):
     for role in roles:
         base |= _mask(masks[role])
 
-    visible = {str(c["id"]): c for c in guild["channels"]
-               if str(c.get("guild_id")) == scope and ID.fullmatch(str(c["id"]))
-               and not c.get("nsfw") and not c.get("nsfw_override")}
-    for channel in visible.values():
-        kind = channel.get("type")
-        if kind not in CHANNEL_TYPES:
-            continue
-        parent = visible.get(str(channel.get("parent_id")))
-        if channel.get("parent_id") and (not parent or parent.get("type") != 4):
-            continue
-        bits = _permissions(channel, base, scope, uid, roles)
-        if bits & Permissions.VIEW_CHANNEL:
-            yield channel, parent, bits
+    return base, roles
 
 
-def _channels(guild, member, scope, uid):
-    channels = []
-    for channel, parent, _ in _visible_channels(guild, member, scope, uid):
-        channels.append({
-            "id": str(channel["id"]), "name": channel["name"], "kind": CHANNEL_TYPES[channel["type"]],
-            "category": parent["name"] if parent else None,
-            "category_id": str(parent["id"]) if parent else None,
-            "position": channel.get("position", 0),
-            "category_position": parent.get("position", 0) if parent else -1,
-        })
-    return sorted(channels, key=lambda c: (c["category_position"], c["category_id"] or "",
-                                           c["position"], int(c["id"])))
+def _can_send(guild, channel_id, scope, uid, base, roles):
+    # Only check the supplied destination and its parent category.
+    def find(key):
+        return next((c for c in guild.get("channels", ())
+                     if str(c.get("id")) == key and str(c.get("guild_id")) == scope
+                     and not c.get("nsfw") and not c.get("nsfw_override")), None)
+
+    channel = find(channel_id)
+    if not channel or channel.get("type") not in SEND_TYPES:
+        return False
+    if channel.get("parent_id"):
+        parent_id = str(channel["parent_id"])
+        parent = find(parent_id) if ID.fullmatch(parent_id) else None
+        if not parent or parent.get("type") != 4:
+            return False
+    required = Permissions.VIEW_CHANNEL | Permissions.SEND_MESSAGES
+    return _permissions(channel, base, scope, uid, roles) & required == required
 
 
 async def _save_prefix(scope, value):
@@ -125,11 +116,8 @@ async def send_from_console(bot, channel_id, text):
     until = member.get("communication_disabled_until")
     if until and datetime.fromisoformat(until.replace("Z", "+00:00")) > datetime.now(timezone.utc):
         raise profiles.ProfileError("Naisey cannot send messages while timed out.")
-    for target, _, bits in _visible_channels(guild, member, scope, uid):
-        if (str(target["id"]) == channel_id and target["type"] in SEND_TYPES
-                and bits & Permissions.SEND_MESSAGES):
-            break
-    else:
+    base, roles = _server_access(guild, member, scope, uid)
+    if not _can_send(guild, channel_id, scope, uid, base, roles):
         raise profiles.ProfileError("Naisey cannot send messages in this channel.")
 
     sent = await profiles.rest(bot, "POST", f"/channels/{channel_id}/messages", {"content": text})
@@ -143,7 +131,7 @@ async def server_request(bot, scope, action, body):
     if action not in ("server", "prefix"):
         raise profiles.ProfileError("Unknown server request.")
     guild, member = await _guild_and_member(bot, scope)
-    channels = _channels(guild, member, scope, str(bot.user.id))
+    _server_access(guild, member, scope, str(bot.user.id))
     if action == "prefix":
         if "prefix" not in body:
             raise profiles.ProfileError("Choose a prefix or reset it.")
@@ -152,9 +140,9 @@ async def server_request(bot, scope, action, body):
     try:
         prefix = await asyncio.wait_for(asyncio.to_thread(database.read_prefix, scope), timeout=5)
     except (psycopg2.Error, asyncio.TimeoutError):
-        prefix = None  # Keep the channel list available during a database outage.
+        prefix = None
     return {
         "name": guild["name"], "description": guild.get("description") or "",
         "icon": _asset(guild.get("icon")), "banner": _asset(guild.get("banner")),
-        "prefix": prefix, "default_prefix": database.DEFAULT_PREFIX, "channels": channels,
+        "prefix": prefix, "default_prefix": database.DEFAULT_PREFIX,
     }
