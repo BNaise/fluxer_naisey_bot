@@ -62,9 +62,9 @@ def image_target(data):
         return fit_target(frame, 80, Image.Resampling.LANCZOS)
 
 
-def place(frame, sprite, center, dx=0):
+def place(frame, sprite, center):
     x, y = center
-    frame.paste(sprite, (x + dx - sprite.width // 2, y - sprite.height // 2), sprite)
+    frame.paste(sprite, (x - sprite.width // 2, y - sprite.height // 2), sprite)
 
 
 def overlay(frame, sprite):
@@ -86,16 +86,17 @@ def encode(frames):
 
 
 def animation(source, target, background, beam, effect):
+    scene = background.copy()
+    place(scene, source, SOURCE)
+
     # The final two beam frames overlap the first two explosion frames.
     # Short replacements can also be a still or a two-frame animation.
     overlap = 2 if beam.n_frames >= 3 else 0
     impact = beam.n_frames - overlap
     for i in range(impact):
         beam.seek(i)
-        frame = background.copy()
+        frame = scene.copy()
         place(frame, target, TARGET)
-        recoil = max(0, i - max(0, impact - 4)) * 2
-        place(frame, source, SOURCE, -recoil)
         overlay(frame, beam)
         yield frame, beam.info.get("duration") or 50
 
@@ -106,8 +107,7 @@ def animation(source, target, background, beam, effect):
     origin = (TARGET[0] - round(34 * scale), TARGET[1] - round(55 * scale))
     for i, sprite in enumerate(ImageSequence.Iterator(effect)):
         burst = sprite.convert("RGBA").resize(size, Image.Resampling.NEAREST)
-        frame = background.copy()
-        place(frame, source, SOURCE, -max(0, 6 - i * 3))
+        frame = scene.copy()
         duration = sprite.info.get("duration") or 100
         if i < 2:
             # Keep the target visible until the growing blast covers it.
@@ -119,9 +119,7 @@ def animation(source, target, background, beam, effect):
             duration = beam.info.get("duration") or duration
         frame.paste(burst, origin, burst)
         yield frame, duration
-    frame = background.copy()
-    place(frame, source, SOURCE)
-    yield frame, 280
+    yield scene, 280
 
 
 def make_laser(source, target, *, attachment=False):
