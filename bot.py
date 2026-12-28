@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from funtions import calculator, database
 from funtions.affection import affection, EMOJIS
 from funtions.clips import play_clip
+from funtions.laser import send_laser
 from funtions.permissions import owner_only
 from funtions.pets import send_pets
 from funtions.prevent_ping_everyone import is_everyone_or_here, sanitize_mass_mentions
@@ -113,6 +114,7 @@ async def help(ctx):
         (f"{prefix}bio <text>", "Set my bio here (owner or admin)"),
         (f"{prefix}avatar set", "Attach one image for my server avatar (owner or admin)"),
         (f"{prefix}banner set", "Attach one image for my server banner (owner or admin)"),
+        (f"{prefix}laser <user>", "Fire a laser from your avatar at theirs"),
         (f"{prefix}pet [user/image...] [speed=40]", "Pet up to 10 users/images — separate gifs. Lower speed number = faster pet"),
         (f"{prefix}petmix [user/image...] [speed=40]", "Same as pet, but one combined gif"),
         (f"{prefix}flowery [name/list/grep <text>]", "Flowery voice clips"),
@@ -186,6 +188,11 @@ async def kiss(ctx, *, who: str = None):
 @bot.command()
 async def cheekkiss(ctx, *, who: str = None):
     await affection(bot, ctx, who, "cheekkiss")
+
+
+@bot.command()
+async def laser(ctx):
+    await send_laser(ctx)
 
 
 @bot.command()
