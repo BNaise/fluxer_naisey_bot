@@ -192,7 +192,9 @@ async def cheekkiss(ctx, *, who: str = None):
 
 @bot.command()
 async def laser(ctx):
+    status = await ctx.reply("uploading...")
     await send_laser(ctx)
+    await status.delete()
 
 
 @bot.command()
