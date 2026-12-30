@@ -14,29 +14,43 @@ def get_connection():
 
 
 def init_db():
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS prefixes (
-            server_id TEXT PRIMARY KEY,
-            prefix TEXT NOT NULL
-        )
-    """)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS last_hugged (
-            server_id TEXT NOT NULL,
-            target_id TEXT NOT NULL,
-            hugger_id TEXT NOT NULL,
-            hugged_at TIMESTAMP NOT NULL DEFAULT NOW(),
-            PRIMARY KEY (server_id, target_id)
-        )
-    """)
-
-    conn.commit()
-    cursor.close()
-    conn.close()
+    with closing(get_connection()) as conn, conn, conn.cursor() as cursor:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS prefixes (
+                server_id TEXT PRIMARY KEY,
+                prefix TEXT NOT NULL
+            )
+        """)
+        # Upgrade existing installations atomically, keeping pending hugs and timestamps.
+        cursor.execute("""
+            DO $$
+            BEGIN
+                IF to_regclass('last_hugged') IS NOT NULL
+                   AND to_regclass('pending_affection') IS NULL THEN
+                    ALTER TABLE last_hugged RENAME TO pending_affection;
+                    ALTER TABLE pending_affection RENAME COLUMN server_id TO scope;
+                    ALTER TABLE pending_affection RENAME COLUMN hugger_id TO sender_id;
+                    ALTER TABLE pending_affection RENAME COLUMN hugged_at TO sent_at;
+                    ALTER TABLE pending_affection ADD COLUMN command TEXT NOT NULL DEFAULT 'hug';
+                    ALTER TABLE pending_affection ALTER COLUMN command DROP DEFAULT;
+                    ALTER TABLE pending_affection DROP CONSTRAINT last_hugged_pkey,
+                        ADD PRIMARY KEY (scope, command, sender_id, target_id);
+                END IF;
+            END $$;
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS pending_affection (
+                scope TEXT NOT NULL,
+                command TEXT NOT NULL,
+                sender_id TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                sent_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (scope, command, sender_id, target_id)
+            )
+        """)
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS pending_affection_expiry ON pending_affection (sent_at)
+        """)
 
 
 # Prefix cache: avoids a database round-trip on every incoming message
@@ -97,29 +111,30 @@ async def get_bot_prefix(bot, message):
 
     return await asyncio.to_thread(get_prefix, key)
 
-HUG_EXPIRY_DAYS = 1
 
-def record_hug(server_id, hugger_id, target_id):
-    """Save a hug. Returns True if it answers a recent hug from the target."""
-    server_id, hugger_id, target_id = str(server_id), str(hugger_id), str(target_id)
+def record_affection(scope, command, sender_id, target_ids):
+    """Consume matching returns and remember the other targets in one transaction."""
+    scope, sender = str(scope), str(sender_id)
+    targets = {str(uid) for uid in target_ids} - {sender}
+    if not targets:
+        return set()
 
     with closing(get_connection()) as conn, conn, conn.cursor() as cursor:
-        cursor.execute(
-            "DELETE FROM last_hugged WHERE hugged_at < NOW() - make_interval(days => %s)",
-            (HUG_EXPIRY_DAYS,)
-        )
-        cursor.execute(
-            "DELETE FROM last_hugged WHERE server_id = %s AND target_id = %s AND hugger_id = %s",
-            (server_id, hugger_id, target_id)
-        )
-        if cursor.rowcount:
-            return True
-
+        # Serialize simultaneous returns within this command and conversation.
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", (scope, command))
+        cursor.execute("DELETE FROM pending_affection WHERE sent_at < NOW() - INTERVAL '1 day'")
         cursor.execute("""
-            INSERT INTO last_hugged (server_id, target_id, hugger_id, hugged_at)
-            VALUES (%s, %s, %s, NOW())
-            ON CONFLICT (server_id, target_id)
-            DO UPDATE SET hugger_id = EXCLUDED.hugger_id, hugged_at = NOW()
-        """, (server_id, target_id, hugger_id))
-
-    return False
+            DELETE FROM pending_affection
+            WHERE scope = %s AND command = %s AND target_id = %s AND sender_id = ANY(%s)
+            RETURNING sender_id
+        """, (scope, command, sender, list(targets)))
+        returned = {row[0] for row in cursor.fetchall()}
+        remaining = targets - returned
+        if remaining:
+            cursor.execute("""
+                INSERT INTO pending_affection (scope, command, sender_id, target_id)
+                SELECT %s, %s, %s, unnest(%s::text[])
+                ON CONFLICT (scope, command, sender_id, target_id)
+                DO UPDATE SET sent_at = NOW()
+            """, (scope, command, sender, list(remaining)))
+        return returned

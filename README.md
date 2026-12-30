@@ -9,7 +9,7 @@ A silly little Fluxer bot for silly little things. Hug your friends, pet their a
 ## What it can do
 
 **Affection**
-Hug, permahug, cuddle, nuzzle, kiss, cheekkiss and praise. Hug someone back and the bot notices!
+Hug, permahug, cuddle, nuzzle, kiss, cheekkiss and praise. Mention one person or several, like `!hug @Alex @Sam`. Use the same command back within 24 hours in the same server or DM and Naisey recognises the return.
 
 **Petting**
 Turn any avatar or image into a petting gif, up to 10 at once. Use `pet` for separate gifs or `petmix` for one combined gif. You can set the speed too.
@@ -37,6 +37,22 @@ Also the server owner and members with the **Administrator** permission can cust
 Upload a PNG, JPEG, WebP or GIF up to 10 MiB with the command. Image links are not accepted. `!avatar` and `!avatar @user` still show someone’s avatar.
 
 Naisey needs **Change Nickname** for nickname edits. Some profile features depend on [Fluxer’s server profile limits](https://docs.fluxer.com/http-api/guild-members/#modify-current-guild-member).
+
+## Customising affection replies
+
+Each handler calls `await affection(bot, ctx, who, "command_name")`. Edit its entry in `files/messages.json` and restart Naisey. Add or remove optional keys to change behaviour per command.
+
+| Key | When Naisey uses it |
+| --- | --- |
+| `messages` | Normal reply, also the fallback for groups |
+| `group` | Optional wording for two or more people |
+| `reciprocal` | Enables return tracking. Omit it or set it to `[]` to disable tracking |
+| `reciprocal_group` | Optional wording when returning the command to several people. Falls back to `reciprocal` |
+| `no_target`, `to_self`, `to_bot`, `everyone` | Special replies for missing targets, yourself, Naisey, and everyone or here |
+
+Use a string, a list of alternatives, or a message with `text` and `file`. For example, `"group": "{user} hugs {target}!"` formats the targets as “@Alex, @Sam and @Kai”. Templates can also use `{count}`, `{is_or_are}`, `{isnt}`, `{more}` and emoji names.
+
+Only explicit user mentions in a target list count towards returns. Plain names still work without tracking. Naisey separates new and returned actions into two lines when a group contains both. The same settings work for `murder` and `revive`, which have return tracking off by default.
 
 ## Customising `!laser @user`
 

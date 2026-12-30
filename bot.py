@@ -90,17 +90,17 @@ async def help(ctx):
 
     commands_list = [
         (f"{prefix}help", "Sends this help message"),
-        (f"{prefix}hug <user>", "Hug someone ^^"),
-        (f"{prefix}permahug <user>", "Hug someone forever :3"),
-        (f"{prefix}cuddle <user>", "Cuddle someone ^w^"),
-        (f"{prefix}nuzzle <user>", "Nuzzle someone ~^w^~"),
-        (f"{prefix}kiss <user>", "Kiss someone >w<"),
-        (f"{prefix}cheekkiss <user>", "Kiss someone on the cheek >v<"),
-        (f"{prefix}praise <user>", "Praise someone :D"),
+        (f"{prefix}hug <user...>", "Hug someone ^^"),
+        (f"{prefix}permahug <user...>", "Hug someone forever :3"),
+        (f"{prefix}cuddle <user...>", "Cuddle someone ^w^"),
+        (f"{prefix}nuzzle <user...>", "Nuzzle someone ~^w^~"),
+        (f"{prefix}kiss <user...>", "Kiss someone >w<"),
+        (f"{prefix}cheekkiss <user...>", "Kiss someone on the cheek >v<"),
+        (f"{prefix}praise <user...>", "Praise someone :D"),
         (f"{prefix}ship <user1> <user2>", "Mention two people to ship them ^^"),
         (f"{prefix}silly [user]", "Be silly, optionally at someone >:3"),
-        (f"{prefix}murder <user>", "Murderrrr >:3"),
-        (f"{prefix}revive <user>", "Revive the dead ^w^"),
+        (f"{prefix}murder <user...>", "Murderrrr >:3"),
+        (f"{prefix}revive <user...>", "Revive the dead ^w^"),
         (f"{prefix}deltarot", "Says Deltarot"),
         (f"{prefix}gamble", "Let's go gambling!!"),
         (f"{prefix}coinflip", "Flip a coin"),
@@ -139,18 +139,7 @@ async def help(ctx):
 # Affection
 @bot.command()
 async def hug(ctx, *, who: str = None):
-    variant = "messages"
-    skip = (bot.user.mention, ctx.author.mention)
-
-    if ctx.mentions and who and who not in skip and not is_everyone_or_here(who):
-        scope_id = ctx.guild.id if ctx.guild else f"dm-{ctx.channel_id}"
-        try:
-            if await asyncio.to_thread(database.record_hug, scope_id, ctx.author.id, ctx.mentions[0].id):
-                variant = "reciprocal"
-        except Exception as e:
-            print(f"Couldn't record hug: {e}")
-
-    await affection(bot, ctx, who, "hug", variant)
+    await affection(bot, ctx, who, "hug")
 
 
 @bot.command()
@@ -160,19 +149,12 @@ async def permahug(ctx, *, who: str = None):
 
 @bot.command()
 async def cuddle(ctx, *, who: str = None):
-    variant = "group" if len(ctx.mentions) >= 2 else "messages"
-    await affection(bot, ctx, who, "cuddle", variant)
+    await affection(bot, ctx, who, "cuddle")
 
 
 @bot.command()
 async def praise(ctx, *, who: str = None):
-    many = len(ctx.mentions) >= 2
-    await affection(
-        bot, ctx, who, "praise",
-        is_or_are="are" if many else "is",
-        isnt="aren't" if many else "isn't",
-        more=" guys " if many else " ",
-    )
+    await affection(bot, ctx, who, "praise")
 
 
 @bot.command()

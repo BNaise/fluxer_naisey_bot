@@ -1,6 +1,6 @@
 # Naisey privacy policy
 
-Updated 27 December 2026
+Updated 30 December 2026
 
 This policy covers the Naisey bot run by BNaise (B_Naise#1433) on Fluxer. If someone else hosts a copy, ask that operator how they handle data.
 
@@ -27,7 +27,7 @@ The panel does not list channels or load message history. Panel administrators c
 | Data | Purpose and retention |
 | --- | --- |
 | Server ID and custom prefix | To recognise commands. Changing the prefix replaces the saved value. Removing the bot does not automatically delete this row. |
-| Hug records | To recognise a returned hug. A record contains a server ID or DM channel ID, both users’ IDs and a timestamp. A returned hug clears the matching record. A new hug can replace the previous record for that recipient. Records stop counting after one day and are deleted the next time a hug record is written. |
+| Affection records | To recognise returned hugs, permahugs, cuddles, nuzzles, kisses, cheek kisses and praise, Naisey stores the command, server ID or DM channel ID, sender ID, recipient ID and timestamp for each mentioned recipient. Returning the same command clears the matching record. Repeating it refreshes the timestamp. Records stop counting after 24 hours and are deleted when Naisey next processes a tracked action. |
 | Bot ID, global status text and presence | To restore Naisey’s status after a restart. A new setting replaces the previous value. |
 | Server IDs, names and icon references | To display the server picker in the admin panel. Naisey refreshes this in-memory cache when the list loads and clears it on restart. |
 | Operational logs | To diagnose errors. The bot and panel each buffer up to 500 recent log entries in memory. Hosting services may retain separate logs. |
@@ -36,4 +36,4 @@ The bot and panel use hosting and database services to operate. Naisey does not 
 
 ## Questions and deletion requests
 
-To request removal of a stored prefix or hug record, or to ask about your data, contact BNaise through the [project repository](https://github.com/BNaise/fluxer_naisey_bot/issues). GitHub issues are public. Ask for a private way to follow up before sharing any IDs, messages or files.
+To request removal of a stored prefix or affection record, or to ask about your data, contact BNaise through the [project repository](https://github.com/BNaise/fluxer_naisey_bot/issues). GitHub issues are public. Ask for a private way to follow up before sharing any IDs, messages or files.

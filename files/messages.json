@@ -26,6 +26,13 @@
       "{user} hugs {target} back! Aww, mutual hugs 🫂{ralsei_happy}{kralsei_hug}",
       "{target} hugged {user} first, and now {user} returns the favor! 🫂{kralsei_hug}",
       "{user} and {target} share a hug back and forth. So wholesome! {ralsei_heart}{kralsei_hug}"
+    ],
+    "group": [
+      "{user} pulls {target} into a big group hug! ^^ {kralsei_hug}",
+      "{user} gives {target} a big warm hug! {vulkin_happy}{kralsei_hug}"
+    ],
+    "reciprocal_group": [
+      "{user} hugs {target} back! Group hug!! {ralsei_heart}"
     ]
   },
   "permahug": {
@@ -39,6 +46,9 @@
       "{user} hugs {target} and they won't let go, ever {kralsei_hug_blushing}",
       "{user} hugs {target} and never let's go until the end of time and beyond {kralsei_hug_blushing}",
       "{user} has trapped {target} with an eternal hug {kralsei_hug}"
+    ],
+    "reciprocal": [
+      "{user} permahugs {target} back! Now nobody can let go :3 {kralsei_hug}"
     ]
   },
   "cuddle": {
@@ -60,6 +70,9 @@
       "{user} gives {target} a warm cuddle! :3",
       "{user} has cuddled {target} into oblivion :3",
       "{target} got absolutely loved and cuddled by {user} :3"
+    ],
+    "reciprocal": [
+      "{user} cuddles {target} back! ^w^ {ralsei_heart}"
     ]
   },
   "praise": {
@@ -76,6 +89,14 @@
       "{target} {is_or_are} so cute! :3 >w<",
       "{target} {is_or_are} so cute that I can hug them endlessly! ^w^",
       "{target} {is_or_are} such a cutie patooti :3 ^~^"
+    ],
+    "reciprocal": [
+      "{user} praises {target} right back! You’re awesome too :3"
+    ],
+    "group": [
+      "{target} are such cuties! ^^",
+      "{target}! You’re all so awesome! :3",
+      "{target} are all so adorable! ^w^"
     ]
   },
   "nuzzle": {
@@ -90,6 +111,17 @@
       },
       "{target} is being nuzzled in 180 rpm by {user} ^^",
       "{target} feels the soft nuzzle of {user} :3"
+    ],
+    "reciprocal": [
+      "{user} nuzzles {target} back! ^^ {ralsei_happy}"
+    ],
+    "group": [
+      {
+        "text": "{user} nuzzles {target} like a susie plushie ^w^",
+        "file": "files/images/gifs/susie_plush_nuzzle.gif"
+      },
+      "{target} are being nuzzled at 180 rpm by {user} ^^",
+      "{target} feel the soft nuzzle of {user} :3"
     ]
   },
   "kiss": {
@@ -102,6 +134,12 @@
       "OMG- GUYS- {user} JUST KISSED {target}!!!! {ralsei_cute}",
       "{user} **VIOLENTLY** pulled {target} to them and **SMOOCHED** them on the **LIPS**, not letting **ANYONE ELSE** in {ralsei_cute_evil}",
       "Hehehehe, {user} gave {target} a little smooooch! {ralsei_happy}"
+    ],
+    "reciprocal": [
+      "{user} gives {target} a little kiss back! >w< {ralsei_heart}"
+    ],
+    "group": [
+      "{user} sends kisses to {target}! {ralsei_happy}"
     ]
   },
   "cheekkiss": {
@@ -116,6 +154,12 @@
       "Hey guys, {user} gave {target} a little cheek smooch!!! :3 {ralsei_cute}",
       "Hehehe {user} is so cute, they just kissed {target} on the cheek ^^ {ralsei_cute}",
       "Hehehe- {user} gave {target} a peck on the cheek!!!! :3 {ralsei_heart}"
+    ],
+    "reciprocal": [
+      "{user} gives {target} a cheek kiss back! ^^ {ralsei_heart}"
+    ],
+    "group": [
+      "{user} gives {target} a little cheek kiss each! ^^ {ralsei_heart}"
     ]
   },
   "murder": {
